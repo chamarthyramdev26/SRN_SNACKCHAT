@@ -102,18 +102,18 @@ export function CinematicIntro({ isOpen, onComplete }) {
 
           {/* Centerpiece Stage */}
           <div className="relative z-10 flex max-w-2xl flex-col items-center text-center">
-            {/* Step 2: Animated Champagne Brand Symbol */}
+            {/* Step 2: Animated Brand Crest Logo */}
             <motion.div
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.78 }}
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.72 }}
               animate={
                 stage >= 2 || shouldReduceMotion
                   ? { opacity: 1, scale: 1 }
-                  : { opacity: 0, scale: 0.78 }
+                  : { opacity: 0, scale: 0.72 }
               }
               transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-              className="mb-6"
+              className="mb-5"
             >
-              <BrandEmblem className="h-20 w-20 sm:h-24 sm:w-24" animate={!shouldReduceMotion} />
+              <BrandEmblem className="h-28 w-28 sm:h-36 sm:w-36" animate={!shouldReduceMotion} />
             </motion.div>
 
             {/* Step 3: SNACKCHAT ~SRN lettering reveal */}

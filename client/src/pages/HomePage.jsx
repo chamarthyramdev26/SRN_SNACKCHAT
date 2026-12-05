@@ -9,6 +9,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { ProductCard } from '../components/menu/ProductCard';
+import { BrandEmblem } from '../components/ui/BrandLogo';
 
 const DEFAULT_HERO_IMG =
   'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1400&q=85';
@@ -113,16 +114,19 @@ export function HomePage({
                 <span>SNACKCHAT ~SRN • {homepage.collection_location || 'VIT-AP Main Gate'}</span>
               </div>
 
-              <h1 className="font-display text-5xl font-semibold leading-[1.03] tracking-tight text-midnight sm:text-6xl lg:text-7xl">
-                {heroTitle === 'BITE INTO THE VIBE.' ? (
-                  <>
-                    BITE INTO <br />
-                    <span className="italic text-emerald-brand">THE VIBE.</span>
-                  </>
-                ) : (
-                  heroTitle
-                )}
-              </h1>
+              <div className="flex items-center gap-4 sm:gap-5">
+                <BrandEmblem className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" animate />
+                <h1 className="font-display text-4xl font-semibold leading-[1.03] tracking-tight text-midnight sm:text-6xl lg:text-7xl">
+                  {heroTitle === 'BITE INTO THE VIBE.' ? (
+                    <>
+                      BITE INTO <br />
+                      <span className="italic text-emerald-brand">THE VIBE.</span>
+                    </>
+                  ) : (
+                    heroTitle
+                  )}
+                </h1>
+              </div>
 
               <p className="max-w-xl text-base leading-relaxed text-midnight/75 sm:text-lg">
                 {heroSubtitle}

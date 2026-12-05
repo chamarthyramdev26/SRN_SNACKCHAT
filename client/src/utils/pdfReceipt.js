@@ -1,13 +1,37 @@
 import { jsPDF } from 'jspdf';
 import { formatDateTimeIST } from './formatters';
+import logoUrl from '../assets/logo.png';
 
-export function downloadOrderReceiptPDF(order) {
+function loadImageAsDataUrl(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+export async function downloadOrderReceiptPDF(order) {
   if (!order) return;
 
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 44;
   let y = 48;
+
+  const logoDataUrl = await loadImageAsDataUrl(logoUrl);
 
   // Midnight Forest Green header band
   doc.setFillColor(16, 45, 39); // #102D27
@@ -17,16 +41,21 @@ export function downloadOrderReceiptPDF(order) {
   doc.setFillColor(217, 198, 160); // #D9C6A0
   doc.rect(0, 118, pageWidth, 4, 'F');
 
-  // Brand title
+  // Brand logo + title
+  const textStartX = logoDataUrl ? margin + 74 : margin;
+  if (logoDataUrl) {
+    doc.addImage(logoDataUrl, 'PNG', margin, 26, 62, 63);
+  }
+
   doc.setTextColor(247, 243, 233); // #F7F3E9
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
-  doc.text('SNACKCHAT ~SRN', margin, y);
+  doc.text('SNACKCHAT ~SRN', textStartX, y);
 
   doc.setTextColor(217, 198, 160);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text('BITE INTO THE VIBE.', margin, y + 18);
+  doc.text('BITE INTO THE VIBE.', textStartX, y + 18);
 
   // Order Receipt label & Order ID on right
   doc.setTextColor(217, 198, 160);
