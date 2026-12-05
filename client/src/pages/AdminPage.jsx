@@ -74,6 +74,7 @@ export function AdminPage() {
 
   // Menu inline edits & new product form
   const [menuEdits, setMenuEdits] = useState({});
+  const [expandedMenuId, setExpandedMenuId] = useState('');
   const [newProduct, setNewProduct] = useState({
     id: '',
     name: '',
@@ -248,6 +249,10 @@ export function AdminPage() {
     setSavingId(item.id);
     try {
       const payload = {};
+      if (edits.name !== undefined) payload.name = edits.name;
+      if (edits.category !== undefined) payload.category = edits.category;
+      if (edits.dietary !== undefined) payload.dietary = edits.dietary;
+      if (edits.badge !== undefined) payload.badge = edits.badge.trim() || null;
       if (edits.price !== undefined) payload.price = Number(edits.price);
       if (edits.prep_time_minutes !== undefined)
         payload.prep_time_minutes = Number(edits.prep_time_minutes);
@@ -259,7 +264,8 @@ export function AdminPage() {
         delete next[item.id];
         return next;
       });
-      notify(`Updated ${item.name}.`);
+      if (expandedMenuId === item.id) setExpandedMenuId('');
+      notify(`Updated ${edits.name || item.name}.`);
       await fetchDashboard();
     } catch (err) {
       setActionError(err?.message || 'Failed to update product.');
@@ -943,16 +949,141 @@ export function AdminPage() {
                       </label>
                     </div>
 
-                    {menuEdits[item.id] && (
+                    {expandedMenuId === item.id && (
+                      <div className="space-y-2.5 border-t border-midnight/10 pt-3 text-xs">
+                        <label className="block space-y-1">
+                          <span className="text-[10px] uppercase text-midnight/60">Name</span>
+                          <input
+                            value={edit.name ?? item.name}
+                            onChange={(e) =>
+                              setMenuEdits((p) => ({
+                                ...p,
+                                [item.id]: { ...p[item.id], name: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-midnight/15 px-2.5 py-1.5"
+                          />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="space-y-1">
+                            <span className="text-[10px] uppercase text-midnight/60">Category</span>
+                            <select
+                              value={edit.category ?? item.category}
+                              onChange={(e) =>
+                                setMenuEdits((p) => ({
+                                  ...p,
+                                  [item.id]: { ...p[item.id], category: e.target.value },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-midnight/15 px-2 py-1.5"
+                            >
+                              {(dashboard?.categories || []).map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] uppercase text-midnight/60">Dietary</span>
+                            <select
+                              value={edit.dietary ?? item.dietary}
+                              onChange={(e) =>
+                                setMenuEdits((p) => ({
+                                  ...p,
+                                  [item.id]: { ...p[item.id], dietary: e.target.value },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-midnight/15 px-2 py-1.5"
+                            >
+                              <option value="veg">Veg</option>
+                              <option value="non-veg">Non-Veg</option>
+                            </select>
+                          </label>
+                        </div>
+                        <label className="block space-y-1">
+                          <span className="text-[10px] uppercase text-midnight/60">Badge (Optional)</span>
+                          <input
+                            placeholder="e.g. Bestseller, Chef's Pick"
+                            value={edit.badge ?? item.badge ?? ''}
+                            onChange={(e) =>
+                              setMenuEdits((p) => ({
+                                ...p,
+                                [item.id]: { ...p[item.id], badge: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-midnight/15 px-2.5 py-1.5"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="text-[10px] uppercase text-midnight/60">Description</span>
+                          <textarea
+                            rows={2}
+                            value={edit.description ?? item.description ?? ''}
+                            onChange={(e) =>
+                              setMenuEdits((p) => ({
+                                ...p,
+                                [item.id]: { ...p[item.id], description: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-lg border border-midnight/15 px-2.5 py-1.5"
+                          />
+                        </label>
+                        <div className="space-y-1">
+                          <span className="text-[10px] uppercase text-midnight/60">Image URL</span>
+                          <div className="flex gap-2">
+                            <input
+                              value={edit.image_url ?? item.image_url ?? ''}
+                              onChange={(e) =>
+                                setMenuEdits((p) => ({
+                                  ...p,
+                                  [item.id]: { ...p[item.id], image_url: e.target.value },
+                                }))
+                              }
+                              className="flex-1 rounded-lg border border-midnight/15 px-2.5 py-1.5"
+                            />
+                            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-midnight/20 px-2.5 py-1.5 font-medium hover:bg-ivory">
+                              <Upload className="h-3 w-3" />
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) =>
+                                  handleImageFileUpload(e.target.files?.[0], (url) =>
+                                    setMenuEdits((p) => ({
+                                      ...p,
+                                      [item.id]: { ...p[item.id], image_url: url },
+                                    }))
+                                  )
+                                }
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
                       <button
                         type="button"
-                        disabled={savingId === item.id}
-                        onClick={() => handleSaveMenuItem(item)}
-                        className="w-full rounded-full bg-midnight py-2 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+                        onClick={() =>
+                          setExpandedMenuId((cur) => (cur === item.id ? '' : item.id))
+                        }
+                        className="flex-1 rounded-full border border-midnight/15 py-2 text-[11px] font-semibold uppercase tracking-wider text-midnight hover:bg-ivory"
                       >
-                        Save Changes
+                        {expandedMenuId === item.id ? 'Hide Details' : 'Edit Details'}
                       </button>
-                    )}
+                      {menuEdits[item.id] && (
+                        <button
+                          type="button"
+                          disabled={savingId === item.id}
+                          onClick={() => handleSaveMenuItem(item)}
+                          className="flex-1 rounded-full bg-midnight py-2 text-[11px] font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+                        >
+                          Save Changes
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
