@@ -3,8 +3,8 @@ services:
     name: snackchat-srn
     runtime: node
     plan: free
-    buildCommand: npm --prefix client install && npm --prefix client run build && npm --prefix server install
-    startCommand: npm --prefix server run start
+    buildCommand: npm run build
+    startCommand: npm run start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV

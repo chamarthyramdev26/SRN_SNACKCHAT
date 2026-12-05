@@ -638,14 +638,19 @@ router.get('/accounts', requireAdminAuth, requireOwner, async (_req, res, next) 
 });
 
 const createAdminSchema = z.object({
-  username: z.string().trim().min(3).max(50).regex(/^[a-zA-Z0-9_.-]+$/),
-  password: z.string().min(8).max(120),
+  username: z
+    .string()
+    .trim()
+    .min(3, 'Username must be at least 3 characters')
+    .max(80)
+    .regex(/^[a-zA-Z0-9_.@-]+$/, 'Username may only contain letters, numbers, @, ., _, -'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(120),
   permissions: z.record(z.boolean()).optional(),
 });
 
 router.post('/accounts', requireAdminAuth, requireOwner, async (req, res, next) => {
   try {
-    const parsed = createAdminSchema.safeParse(req.body);
+    const parsed = createAdminSchema.safeParse(req.body || {});
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid admin account payload.' });
     }
