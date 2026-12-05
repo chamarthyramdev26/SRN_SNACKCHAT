@@ -261,6 +261,24 @@ export function AdminPage() {
     }
   };
 
+  const handleResetTodayOrders = async () => {
+    const confirmed = window.confirm(
+      "Reset today's orders and restart the daily Order ID sequence from 001? Historical records are preserved in the database."
+    );
+    if (!confirmed) return;
+    setActionError('');
+    setLoading(true);
+    try {
+      const res = await api.adminResetTodayOrders(token);
+      notify(res.message || "Today's orders reset. Next Order ID starts from 001.");
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || "Failed to reset today's orders.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSaveMenuItem = async (item) => {
     const edits = menuEdits[item.id];
     if (!edits) return;
@@ -644,6 +662,24 @@ export function AdminPage() {
         {/* A. DASHBOARD */}
         {activeTab === 'dashboard' && (
           <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-midnight/10 bg-white px-5 py-3.5 text-xs shadow-sm">
+              <span className="text-midnight/75">
+                Daily orders &amp; Order ID sequence automatically reset every day at{' '}
+                <strong className="font-mono text-midnight">12:00 AM IST</strong>.
+              </span>
+              {adminInfo.role === 'OWNER' && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleResetTodayOrders}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Manual Reset Today&apos;s Orders</span>
+                </button>
+              )}
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 { label: "Today's Orders (IST)", value: stats.todayOrdersCount ?? 0 },
@@ -741,6 +777,23 @@ export function AdminPage() {
                 </select>
               </div>
             </div>
+
+            {adminInfo.role === 'OWNER' && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-midnight/10 bg-white px-5 py-3 text-xs shadow-sm">
+                <span className="text-midnight/75">
+                  Orders auto-reset at <strong>12:00 AM IST</strong>. Need to restart today&apos;s sequence early?
+                </span>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleResetTodayOrders}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Reset Today&apos;s Orders</span>
+                </button>
+              </div>
+            )}
 
             <div className="space-y-4">
               {(dashboard?.orders || []).map((order) => (

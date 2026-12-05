@@ -123,11 +123,17 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
     const orderStatus = String(req.query.orderStatus || '').trim();
     const filterDate = String(req.query.date || '').trim();
 
+    const includeReset = String(req.query.includeReset || '') === 'true';
+
     let ordersQuery = supabase
       .from('orders')
       .select('*, order_items(*)')
       .order('created_at', { ascending: false })
       .limit(200);
+
+    if (!includeReset) {
+      ordersQuery = ordersQuery.eq('is_reset', false);
+    }
 
     if (paymentStatus === 'PENDING' || paymentStatus === 'PAID') {
       ordersQuery = ordersQuery.eq('payment_status', paymentStatus);
@@ -157,7 +163,8 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
         supabase
           .from('orders')
           .select('total_amount, payment_status, order_status')
-          .eq('order_date', istToday),
+          .eq('order_date', istToday)
+          .eq('is_reset', false),
         hasSection(admin, 'menu') || hasSection(admin, 'dashboard')
           ? supabase.from('menu_items').select('*').order('sort_order', { ascending: true })
           : Promise.resolve({ data: [] }),
@@ -296,6 +303,55 @@ router.patch('/orders/:id/mark-paid', requireAdminAuth, requirePermission('order
     );
 
     return res.json({ order: updated });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Manual Reset Today's Orders & Daily Sequence (OWNER ONLY, preserves historical records)
+router.post('/orders/reset-today', requireAdminAuth, requireOwner, async (req, res, next) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    const istToday = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+    }).format(new Date());
+
+    const { data: resetRows, error } = await supabase
+      .from('orders')
+      .update({
+        is_reset: true,
+        reset_at: new Date().toISOString(),
+        reset_by: req.admin.username,
+      })
+      .eq('order_date', istToday)
+      .eq('is_reset', false)
+      .select('id');
+
+    if (error) {
+      if (/column .* does not exist/i.test(error.message || '')) {
+        return res.status(409).json({
+          error:
+            'Please run migration 006_daily_reset.sql in Supabase SQL Editor to enable manual daily order reset.',
+        });
+      }
+      throw error;
+    }
+
+    const resetCount = (resetRows || []).length;
+    await logAdminActivity(
+      supabase,
+      req.admin.username,
+      'MANUAL_RESET_TODAY_ORDERS',
+      'orders',
+      istToday,
+      { istDate: istToday, resetCount }
+    );
+
+    return res.json({
+      istDate: istToday,
+      resetCount,
+      message: `Reset ${resetCount} order(s) for ${istToday}. Next order ID will start from 001.`,
+    });
   } catch (err) {
     return next(err);
   }

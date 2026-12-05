@@ -68,6 +68,12 @@ export const api = {
       body: JSON.stringify({ order_status }),
     }),
 
+  adminResetTodayOrders: (token) =>
+    request('/admin/orders/reset-today', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+
   // Admin Menu
   adminCreateMenuItem: (token, payload) =>
     request('/admin/menu', {
