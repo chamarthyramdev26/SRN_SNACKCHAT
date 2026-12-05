@@ -2,11 +2,11 @@ import { Link } from 'react-router-dom';
 import { MapPin, Clock, Phone, ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo';
 
-export function Footer({ homepage = {} }) {
-  const orderOpens = homepage.order_opens || '11:00 AM IST';
-  const orderBefore = homepage.order_before || '10:30 PM IST';
-  const ordersDeliveryAt =
-    homepage.orders_delivery_at || '11:00 AM – 11:00 PM IST at VIT-AP Main Gate';
+export function Footer({ schedule }) {
+  const contactPhone = schedule?.contactPhone || '7032593577';
+  const startLabel = schedule?.startLabel || '4:00 PM';
+  const deadlineLabel = schedule?.deadlineLabel || '3:30 PM';
+  const deliveryWindow = schedule?.deliveryWindow || '5:00 PM – 6:00 PM';
 
   return (
     <footer className="border-t border-champagne/20 bg-midnight text-ivory">
@@ -16,8 +16,8 @@ export function Footer({ homepage = {} }) {
           <div className="md:col-span-5 space-y-4">
             <BrandLogo variant="light" size="md" />
             <p className="max-w-sm text-sm leading-relaxed text-ivory/75">
-              Crafted for late-night cravings, campus hangouts, and bold flavour moments.
-              Freshly prepared to order — pay with UPI or Cash when you collect.
+              Freshly prepared food crafted for VIT-AP campus cravings. Order online and
+              pay at collection — no advance payment required.
             </p>
             <div className="inline-flex items-center gap-2 rounded-full border border-champagne/25 bg-white/5 px-3.5 py-1.5 text-xs text-champagne">
               <MapPin className="h-3.5 w-3.5" />
@@ -33,12 +33,12 @@ export function Footer({ homepage = {} }) {
             <ul className="space-y-2.5 text-sm text-ivory/80">
               <li>
                 <Link to="/" className="transition hover:text-champagne">
-                  Home
+                  Storefront & Menu
                 </Link>
               </li>
               <li>
                 <Link to="/menu" className="transition hover:text-champagne">
-                  Full Menu
+                  Browse Full Menu
                 </Link>
               </li>
               <li>
@@ -58,10 +58,10 @@ export function Footer({ homepage = {} }) {
             </ul>
           </div>
 
-          {/* Collection & Hours */}
+          {/* Schedule & Contact */}
           <div className="md:col-span-4 space-y-3">
             <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-champagne">
-              Collection & Contact
+              Ordering Schedule & Support
             </h3>
             <div className="space-y-3 text-sm text-ivory/80">
               <div className="flex items-start gap-2.5">
@@ -72,22 +72,27 @@ export function Footer({ homepage = {} }) {
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
                 <div className="space-y-1 text-xs">
                   <p>
-                    <span className="text-champagne/90 font-semibold">Order Opens:</span>{' '}
-                    {orderOpens}
+                    <span className="text-champagne/90 font-semibold">Ordering Starts:</span>{' '}
+                    {startLabel} IST
                   </p>
                   <p>
-                    <span className="text-champagne/90 font-semibold">Order Before:</span>{' '}
-                    {orderBefore}
+                    <span className="text-champagne/90 font-semibold">Advance Deadline:</span>{' '}
+                    {deadlineLabel} IST
                   </p>
                   <p>
-                    <span className="text-champagne/90 font-semibold">Orders Delivery At:</span>{' '}
-                    {ordersDeliveryAt}
+                    <span className="text-champagne/90 font-semibold">Delivery Window:</span>{' '}
+                    {deliveryWindow}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-champagne" />
-                <span>Pay at Collection • No advance payment</span>
+                <a
+                  href={`tel:${contactPhone}`}
+                  className="font-mono text-champagne hover:underline"
+                >
+                  Support: {contactPhone}
+                </a>
               </div>
             </div>
           </div>
@@ -95,8 +100,8 @@ export function Footer({ homepage = {} }) {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-champagne/15 pt-8 text-xs text-ivory/55 sm:flex-row">
           <p>© {new Date().getFullYear()} SNACKCHAT ~SRN. All rights reserved.</p>
-          <p className="font-mono tracking-wider text-champagne/75">
-            EMERALD × CHAMPAGNE × WARM IVORY
+          <p className="font-mono text-champagne/80">
+            Customer Support: {contactPhone}
           </p>
         </div>
       </div>

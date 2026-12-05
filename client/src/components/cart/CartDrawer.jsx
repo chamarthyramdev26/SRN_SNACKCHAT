@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, MapPin } from 'lucide-react';
+import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, MapPin, Truck } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
 import { DietaryMark } from '../menu/ProductCard';
 
@@ -9,6 +9,9 @@ export function CartDrawer({
   items = [],
   subtotal = 0,
   total = 0,
+  deliveryWindow = '',
+  orderingOpen = true,
+  scheduleBanner = '',
   onIncrement,
   onDecrement,
   onRemove,
@@ -62,12 +65,22 @@ export function CartDrawer({
               </button>
             </div>
 
-            {/* Collection location banner */}
-            <div className="flex items-center gap-2 border-b border-midnight/10 bg-emerald-brand/10 px-6 py-2.5 text-xs font-medium text-midnight">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-brand" />
-              <span>
-                Collection at: <strong>VIT-AP Main Gate</strong>
-              </span>
+            {/* Collection location & delivery window banner */}
+            <div className="space-y-1.5 border-b border-midnight/10 bg-emerald-brand/10 px-6 py-3 text-xs text-midnight">
+              <div className="flex items-center gap-2 font-medium">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-brand" />
+                <span>
+                  Collection at: <strong>VIT-AP Main Gate</strong>
+                </span>
+              </div>
+              {deliveryWindow && (
+                <div className="flex items-center gap-2 font-medium">
+                  <Truck className="h-3.5 w-3.5 shrink-0 text-emerald-brand" />
+                  <span>
+                    YOUR DELIVERY WINDOW: <strong className="font-mono">{deliveryWindow}</strong>
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Cart Items */}
@@ -175,14 +188,20 @@ export function CartDrawer({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onProceedToCheckout}
-                  className="group flex w-full items-center justify-center gap-2 rounded-full bg-midnight py-4 text-xs font-semibold uppercase tracking-[0.18em] text-champagne shadow-editorial transition hover:bg-emerald-brand hover:text-white"
-                >
-                  <span>Proceed to Checkout</span>
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </button>
+                {!orderingOpen ? (
+                  <div className="rounded-2xl border border-champagne/60 bg-champagne/20 px-4 py-3 text-center text-xs font-medium text-midnight">
+                    {scheduleBanner || 'Ordering is currently closed.'}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onProceedToCheckout}
+                    className="group flex w-full items-center justify-center gap-2 rounded-full bg-midnight py-4 text-xs font-semibold uppercase tracking-[0.18em] text-champagne shadow-editorial transition hover:bg-emerald-brand hover:text-white"
+                  >
+                    <span>Proceed to Checkout</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </button>
+                )}
               </div>
             )}
           </motion.aside>

@@ -8,7 +8,7 @@ import {
   Wallet,
   Loader2,
   AlertCircle,
-  Clock,
+  Truck,
   ShieldCheck,
 } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
@@ -25,7 +25,11 @@ export function CheckoutModal({
   onClose,
   items = [],
   total = 0,
-  estimatedPrepMinutes = null,
+  deliveryStartLabel = '',
+  deliveryEndLabel = '',
+  deliveryWindow = '',
+  orderingOpen = true,
+  scheduleBanner = '',
   onSubmitOrder,
 }) {
   const [customerName, setCustomerName] = useState('');
@@ -37,6 +41,11 @@ export function CheckoutModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (!orderingOpen) {
+      setError(scheduleBanner || 'Ordering is currently closed.');
+      return;
+    }
 
     const trimmedName = customerName.trim();
     const cleanedMobile = mobile.replace(/\D/g, '');
@@ -116,26 +125,33 @@ export function CheckoutModal({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5 p-6">
-              {/* Automatic Collection Location */}
-              <div className="flex items-center justify-between rounded-2xl border border-emerald-brand/25 bg-emerald-brand/10 px-4 py-3.5">
-                <div className="flex items-center gap-2.5">
-                  <MapPin className="h-4 w-4 shrink-0 text-emerald-brand" />
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-brand">
-                      Collection Location
-                    </p>
-                    <p className="text-sm font-semibold text-midnight">VIT-AP Main Gate</p>
-                    {estimatedPrepMinutes && (
-                      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-midnight/70">
-                        <Clock className="h-3 w-3 text-emerald-brand" />
-                        Estimated prep: ~{estimatedPrepMinutes} mins
+              {/* Automatic Collection Location & Delivery Window */}
+              <div className="space-y-2.5 rounded-2xl border border-emerald-brand/25 bg-emerald-brand/10 px-4 py-3.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <MapPin className="h-4 w-4 shrink-0 text-emerald-brand" />
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-brand">
+                        Collection Location
                       </p>
-                    )}
+                      <p className="text-sm font-semibold text-midnight">VIT-AP Main Gate</p>
+                    </div>
                   </div>
+                  <span className="font-mono text-base font-semibold text-midnight">
+                    {formatINR(total)}
+                  </span>
                 </div>
-                <span className="font-mono text-base font-semibold text-midnight">
-                  {formatINR(total)}
-                </span>
+
+                {(deliveryStartLabel && deliveryEndLabel) || deliveryWindow ? (
+                  <div className="flex items-center gap-2 border-t border-emerald-brand/15 pt-2 text-xs font-medium text-midnight">
+                    <Truck className="h-4 w-4 shrink-0 text-emerald-brand" />
+                    <span>
+                      {deliveryStartLabel && deliveryEndLabel
+                        ? `Your order is scheduled to arrive between ${deliveryStartLabel} and ${deliveryEndLabel}.`
+                        : `Expected delivery window: ${deliveryWindow}`}
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               {/* 1. Customer Name */}
@@ -185,7 +201,7 @@ export function CheckoutModal({
                 </div>
               </div>
 
-              {/* Payment at Collection Notice (No UPI/Cash selection buttons) */}
+              {/* Payment at Collection Notice */}
               <div className="rounded-2xl border border-champagne/60 bg-champagne/20 p-4">
                 <div className="flex items-start gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-midnight text-champagne">
@@ -215,7 +231,7 @@ export function CheckoutModal({
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !orderingOpen}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-brand py-4 text-xs font-semibold uppercase tracking-[0.2em] text-white shadow-editorial transition hover:bg-midnight disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
@@ -223,6 +239,8 @@ export function CheckoutModal({
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>Placing Order...</span>
                   </>
+                ) : !orderingOpen ? (
+                  <span>Ordering Currently Closed</span>
                 ) : (
                   <span>Place Order • {formatINR(total)}</span>
                 )}

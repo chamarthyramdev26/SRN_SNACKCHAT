@@ -7,6 +7,7 @@ export function MenuSection({
   items,
   categories = [],
   cartItems = [],
+  orderingOpen = true,
   onAdd,
   onIncrement,
   onDecrement,
@@ -166,16 +167,17 @@ export function MenuSection({
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item, idx) => (
-            <ProductCard
-              key={item.id}
-              item={item}
-              index={idx}
-              quantity={quantityMap[item.id] || 0}
-              onAdd={onAdd}
-              onIncrement={onIncrement}
-              onDecrement={onDecrement}
-              onSelect={onSelectProduct}
-            />
+              <ProductCard
+                key={item.id}
+                item={item}
+                index={idx}
+                quantity={quantityMap[item.id] || 0}
+                orderingOpen={orderingOpen}
+                onAdd={onAdd}
+                onIncrement={onIncrement}
+                onDecrement={onDecrement}
+                onSelect={onSelectProduct}
+              />
           ))}
         </div>
       )}

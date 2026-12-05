@@ -1,21 +1,16 @@
 import { Router } from 'express';
 import { getSupabaseAdmin } from '../config/supabase.js';
+import { DEFAULT_STORE_CONFIG, evaluateSchedule } from '../utils/schedule.js';
 
 const router = Router();
 
 const DEFAULT_HOMEPAGE = {
-  hero_title: 'BITE INTO THE VIBE.',
+  hero_title: 'Freshly Crafted Campus Cravings',
   hero_subtitle:
-    'Artisan studio pizzas, sizzling momos, golden chicken popcorn, and chilled pours — crafted fresh to order at VIT-AP Main Gate.',
+    'Artisan pizzas, sizzling momos, crispy chicken popcorn, and chilled pours — prepared fresh for VIT-AP Main Gate.',
   hero_image_url:
     'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1400&q=85',
-  hero_cta_text: 'Order Now',
-  secondary_cta_text: 'Explore Menu',
   collection_location: 'VIT-AP Main Gate',
-  estimated_collection_note: '',
-  order_opens: '11:00 AM IST',
-  order_before: '10:30 PM IST',
-  orders_delivery_at: '11:00 AM – 11:00 PM IST at VIT-AP Main Gate',
 };
 
 router.get('/config', async (_req, res) => {
@@ -34,7 +29,7 @@ router.get('/config', async (_req, res) => {
         .select('*')
         .eq('is_active', true)
         .order('created_at', { ascending: false }),
-      supabase.from('site_settings').select('key, value').eq('key', 'homepage').maybeSingle(),
+      supabase.from('site_settings').select('key, value').in('key', ['homepage', 'store_config']),
     ]);
 
     const categories = catRes.error ? [] : catRes.data || [];
@@ -45,22 +40,32 @@ router.get('/config', async (_req, res) => {
       return true;
     });
 
-    const homepage =
-      !settingsRes.error && settingsRes.data?.value
-        ? { ...DEFAULT_HOMEPAGE, ...settingsRes.data.value }
-        : DEFAULT_HOMEPAGE;
+    const settingsMap = Object.fromEntries(
+      (!settingsRes.error ? settingsRes.data || [] : []).map((r) => [r.key, r.value])
+    );
+
+    const homepage = settingsMap.homepage
+      ? { ...DEFAULT_HOMEPAGE, ...settingsMap.homepage }
+      : DEFAULT_HOMEPAGE;
+
+    const schedule = evaluateSchedule(settingsMap.store_config || DEFAULT_STORE_CONFIG);
 
     return res.json({
       categories,
       announcements: activeAnnouncements,
       homepage,
+      schedule,
+      storeConfig: schedule.config,
     });
   } catch (err) {
     console.warn('[public/config] fallback used:', err.message);
+    const schedule = evaluateSchedule(DEFAULT_STORE_CONFIG);
     return res.json({
       categories: [],
       announcements: [],
       homepage: DEFAULT_HOMEPAGE,
+      schedule,
+      storeConfig: schedule.config,
     });
   }
 });

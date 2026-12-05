@@ -6,7 +6,7 @@ import {
   Minus,
   Trash2,
   MapPin,
-  Clock,
+  Truck,
   ArrowRight,
   ArrowLeft,
   Wallet,
@@ -18,7 +18,9 @@ export function CartPage({
   items = [],
   subtotal = 0,
   total = 0,
-  estimatedPrepMinutes = null,
+  deliveryWindow = '',
+  orderingOpen = true,
+  scheduleBanner = '',
   onIncrement,
   onDecrement,
   onRemove,
@@ -147,17 +149,23 @@ export function CartPage({
                 Order Summary
               </h2>
 
+              {deliveryWindow && (
+                <div className="rounded-2xl border border-champagne/60 bg-midnight p-4 text-ivory">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-champagne">
+                    YOUR DELIVERY WINDOW
+                  </p>
+                  <p className="mt-1 flex items-center gap-2 font-mono text-lg font-semibold text-white">
+                    <Truck className="h-4 w-4 text-champagne" />
+                    <span>{deliveryWindow}</span>
+                  </p>
+                </div>
+              )}
+
               <div className="space-y-2.5 rounded-2xl border border-emerald-brand/20 bg-emerald-brand/10 p-4 text-xs text-midnight">
                 <div className="flex items-center gap-2 font-semibold">
                   <MapPin className="h-4 w-4 text-emerald-brand" />
                   <span>Collection Location: VIT-AP Main Gate</span>
                 </div>
-                {estimatedPrepMinutes && (
-                  <div className="flex items-center gap-2 text-midnight/80">
-                    <Clock className="h-4 w-4 text-emerald-brand" />
-                    <span>Estimated preparation: ~{estimatedPrepMinutes} mins</span>
-                  </div>
-                )}
                 <div className="flex items-center gap-2 text-midnight/80">
                   <Wallet className="h-4 w-4 text-emerald-brand" />
                   <span>Payment at Collection • No advance payment</span>
@@ -179,14 +187,20 @@ export function CartPage({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onProceedToCheckout}
-                className="group flex w-full items-center justify-center gap-2 rounded-full bg-midnight py-4 text-xs font-semibold uppercase tracking-[0.2em] text-champagne shadow-editorial transition hover:bg-emerald-brand hover:text-white"
-              >
-                <span>Proceed to Checkout</span>
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </button>
+              {!orderingOpen ? (
+                <div className="rounded-2xl border border-champagne/60 bg-champagne/20 px-4 py-3 text-center text-xs font-medium text-midnight">
+                  {scheduleBanner || 'Ordering is currently closed.'}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onProceedToCheckout}
+                  className="group flex w-full items-center justify-center gap-2 rounded-full bg-midnight py-4 text-xs font-semibold uppercase tracking-[0.2em] text-champagne shadow-editorial transition hover:bg-emerald-brand hover:text-white"
+                >
+                  <span>Proceed to Checkout</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -11,6 +11,7 @@ import {
   requirePermission,
   requireOwner,
 } from '../middleware/adminAuth.js';
+import { DEFAULT_STORE_CONFIG, evaluateSchedule } from '../utils/schedule.js';
 
 const router = Router();
 
@@ -167,8 +168,8 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
           ? supabase.from('announcements').select('*').order('created_at', { ascending: false })
           : Promise.resolve({ data: [] }),
         hasSection(admin, 'homepage') || hasSection(admin, 'settings')
-          ? supabase.from('site_settings').select('key, value').eq('key', 'homepage').maybeSingle()
-          : Promise.resolve({ data: null }),
+          ? supabase.from('site_settings').select('key, value').in('key', ['homepage', 'store_config'])
+          : Promise.resolve({ data: [] }),
         hasSection(admin, 'feedback')
           ? supabase.from('feedback').select('*').order('created_at', { ascending: false }).limit(80)
           : Promise.resolve({ data: [] }),
@@ -226,6 +227,10 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
       collection_location: o.collection_location || 'VIT-AP Main Gate',
     }));
 
+    const settingsRows = Array.isArray(settingsRes.data) ? settingsRes.data : [];
+    const settingsMap = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
+    const schedule = evaluateSchedule(settingsMap.store_config || DEFAULT_STORE_CONFIG);
+
     return res.json({
       admin: {
         username: admin.username,
@@ -237,7 +242,9 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
       menuItems: menuRes.data || [],
       categories: catRes.data || [],
       announcements: annRes.data || [],
-      homepage: settingsRes.data?.value || null,
+      homepage: settingsMap.homepage || null,
+      storeConfig: schedule.config,
+      schedule,
       feedback: fbRes.data || [],
       logs: logsRes.data || [],
       accounts: accRes.data || [],
@@ -432,6 +439,50 @@ router.patch('/menu/:id', requireAdminAuth, requirePermission('menu'), async (re
   }
 });
 
+// Permanent Menu Item Deletion (OWNER ONLY, preserves historical orders)
+router.delete('/menu/:id', requireAdminAuth, requireOwner, async (req, res, next) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: existing, error: findErr } = await supabase
+      .from('menu_items')
+      .select('id, name')
+      .eq('id', req.params.id)
+      .single();
+
+    if (findErr || !existing) {
+      return res.status(404).json({ error: 'Menu item not found.' });
+    }
+
+    const { error: delErr } = await supabase
+      .from('menu_items')
+      .delete()
+      .eq('id', req.params.id);
+
+    if (delErr) {
+      if (delErr.code === '23503') {
+        return res.status(409).json({
+          error:
+            'This item has historical orders. Please run migration 005_schedule_and_menu_delete.sql in Supabase so deleting a product preserves historical orders cleanly.',
+        });
+      }
+      throw delErr;
+    }
+
+    await logAdminActivity(
+      supabase,
+      req.admin.username,
+      'DELETE_MENU_ITEM',
+      'menu_item',
+      existing.id,
+      { name: existing.name }
+    );
+
+    return res.json({ deleted: true, id: existing.id });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // Upsert Category
 const categorySchema = z.object({
   id: z.string().trim().regex(/^[a-z0-9-]+$/).min(2).max(60),
@@ -508,6 +559,76 @@ router.patch('/settings/homepage', requireAdminAuth, async (req, res, next) => {
     if (error) throw error;
     await logAdminActivity(supabase, req.admin.username, 'UPDATE_HOMEPAGE', 'site_settings', 'homepage');
     return res.json({ homepage: saved.value });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Update Store Contact & Ordering Schedule (OWNER ONLY)
+const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+const storeConfigSchema = z
+  .object({
+    contact_phone: z
+      .string()
+      .trim()
+      .regex(/^[6-9]\d{9}$/, 'Contact number must be a valid 10-digit Indian mobile number'),
+    ordering_enabled: z.boolean(),
+    order_start_time: z.string().trim().regex(hhmmRegex, 'Invalid ordering start time (HH:MM)'),
+    advance_order_deadline: z
+      .string()
+      .trim()
+      .regex(hhmmRegex, 'Invalid advance-order deadline (HH:MM)'),
+    ordering_close_time: z
+      .string()
+      .trim()
+      .regex(hhmmRegex, 'Invalid ordering close time (HH:MM)'),
+    delivery_window_start: z
+      .string()
+      .trim()
+      .regex(hhmmRegex, 'Invalid delivery window start (HH:MM)'),
+    delivery_window_end: z
+      .string()
+      .trim()
+      .regex(hhmmRegex, 'Invalid delivery window end (HH:MM)'),
+  })
+  .strict();
+
+router.patch('/settings/store', requireAdminAuth, requireOwner, async (req, res, next) => {
+  try {
+    const parsed = storeConfigSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid store schedule settings.',
+      });
+    }
+
+    const supabase = getSupabaseAdmin();
+    const { data: saved, error } = await supabase
+      .from('site_settings')
+      .upsert(
+        {
+          key: 'store_config',
+          value: parsed.data,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      )
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    await logAdminActivity(
+      supabase,
+      req.admin.username,
+      'UPDATE_STORE_SCHEDULE',
+      'site_settings',
+      'store_config',
+      parsed.data
+    );
+
+    const schedule = evaluateSchedule(saved.value);
+    return res.json({ storeConfig: saved.value, schedule });
   } catch (err) {
     return next(err);
   }

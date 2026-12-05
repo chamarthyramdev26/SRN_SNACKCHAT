@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Minus, Sparkles, Clock } from 'lucide-react';
+import { Plus, Minus, Sparkles } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
 
 export function DietaryMark({ dietary }) {
@@ -24,6 +24,7 @@ export function DietaryMark({ dietary }) {
 export function ProductCard({
   item,
   quantity = 0,
+  orderingOpen = true,
   onAdd,
   onIncrement,
   onDecrement,
@@ -84,16 +85,11 @@ export function ProductCard({
           )}
         </div>
 
-        {/* Bottom Price + Prep Time */}
-        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+        {/* Bottom Price */}
+        <div className="absolute bottom-3 left-3">
           <span className="inline-flex items-center rounded-full bg-champagne px-3 py-1 font-mono text-sm font-semibold text-midnight shadow-sm">
             {formatINR(item.price)}
           </span>
-          {item.prep_time_minutes && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-midnight/80 px-2.5 py-1 font-mono text-[10px] text-ivory backdrop-blur-sm">
-              <Clock className="h-2.5 w-2.5 text-champagne" />~{item.prep_time_minutes}m
-            </span>
-          )}
         </div>
 
         {unavailable && (
@@ -128,6 +124,10 @@ export function ProductCard({
 
           {unavailable ? (
             <span className="text-xs font-medium text-midnight/45">Unavailable</span>
+          ) : !orderingOpen ? (
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-midnight/45">
+              Ordering Closed
+            </span>
           ) : quantity > 0 ? (
             <div className="inline-flex items-center gap-2 rounded-full bg-midnight p-1 text-ivory shadow-sm">
               <button

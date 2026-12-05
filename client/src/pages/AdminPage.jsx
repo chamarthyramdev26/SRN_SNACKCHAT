@@ -84,8 +84,19 @@ export function AdminPage() {
     dietary: 'veg',
     description: '',
     image_url: '',
-    prep_time_minutes: 10,
+    sort_order: 26,
     featured: false,
+  });
+
+  // Store Contact & Ordering Schedule (OWNER)
+  const [storeConfigForm, setStoreConfigForm] = useState({
+    contact_phone: '7032593577',
+    ordering_enabled: true,
+    order_start_time: '16:00',
+    advance_order_deadline: '15:30',
+    ordering_close_time: '22:30',
+    delivery_window_start: '17:00',
+    delivery_window_end: '18:00',
   });
 
   // Category form
@@ -162,6 +173,9 @@ export function AdminPage() {
       setDashboard(data);
       if (data.homepage) {
         setHomepageForm((prev) => ({ ...prev, ...data.homepage }));
+      }
+      if (data.storeConfig) {
+        setStoreConfigForm((prev) => ({ ...prev, ...data.storeConfig }));
       }
     } catch (err) {
       if (err?.status === 401) {
@@ -258,8 +272,7 @@ export function AdminPage() {
       if (edits.dietary !== undefined) payload.dietary = edits.dietary;
       if (edits.badge !== undefined) payload.badge = edits.badge.trim() || null;
       if (edits.price !== undefined) payload.price = Number(edits.price);
-      if (edits.prep_time_minutes !== undefined)
-        payload.prep_time_minutes = Number(edits.prep_time_minutes);
+      if (edits.sort_order !== undefined) payload.sort_order = Number(edits.sort_order);
       if (edits.description !== undefined) payload.description = edits.description;
       if (edits.image_url !== undefined) payload.image_url = edits.image_url;
       await api.adminUpdateMenuItem(token, item.id, payload);
@@ -290,13 +303,56 @@ export function AdminPage() {
     }
   };
 
+  const handleDeleteMenuItem = async (item) => {
+    const confirmed = window.confirm(
+      `Permanently delete "${item.name}" from the menu? Historical orders will be preserved.`
+    );
+    if (!confirmed) return;
+    setSavingId(item.id);
+    setActionError('');
+    try {
+      await api.adminDeleteMenuItem(token, item.id);
+      notify(`Deleted ${item.name} from menu.`);
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to delete product.');
+    } finally {
+      setSavingId('');
+    }
+  };
+
+  const handleSaveStoreConfig = async (e) => {
+    e.preventDefault();
+    setActionError('');
+    if (!/^[6-9]\d{9}$/.test(storeConfigForm.contact_phone.trim())) {
+      setActionError('Business contact number must be a valid 10-digit Indian mobile number.');
+      return;
+    }
+    if (dashboard?.storeConfig?.ordering_enabled && !storeConfigForm.ordering_enabled) {
+      const confirmed = window.confirm(
+        'Are you sure you want to close ordering? Customers will not be able to place orders until you reopen it.'
+      );
+      if (!confirmed) return;
+    }
+    try {
+      await api.adminUpdateStoreConfig(token, {
+        ...storeConfigForm,
+        contact_phone: storeConfigForm.contact_phone.trim(),
+      });
+      notify('Store contact & ordering schedule saved.');
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to save store settings.');
+    }
+  };
+
   const handleCreateProduct = async (e) => {
     e.preventDefault();
     try {
       await api.adminCreateMenuItem(token, {
         ...newProduct,
         price: Number(newProduct.price),
-        prep_time_minutes: Number(newProduct.prep_time_minutes),
+        sort_order: Number(newProduct.sort_order),
       });
       setNewProduct({
         id: '',
@@ -306,7 +362,7 @@ export function AdminPage() {
         dietary: 'veg',
         description: '',
         image_url: '',
-        prep_time_minutes: 10,
+        sort_order: 26,
         featured: false,
       });
       notify('New menu product added.');
@@ -822,11 +878,11 @@ export function AdminPage() {
                 <input
                   required
                   type="number"
-                  min={1}
-                  placeholder="Prep Time (mins)"
-                  value={newProduct.prep_time_minutes}
+                  min={0}
+                  placeholder="Display Order"
+                  value={newProduct.sort_order}
                   onChange={(e) =>
-                    setNewProduct({ ...newProduct, prep_time_minutes: e.target.value })
+                    setNewProduct({ ...newProduct, sort_order: e.target.value })
                   }
                   className="rounded-xl border border-midnight/15 px-3 py-2 text-xs font-mono"
                 />
@@ -936,16 +992,16 @@ export function AdminPage() {
                       </label>
                       <label className="space-y-1">
                         <span className="text-[10px] uppercase text-midnight/60">
-                          Prep (mins)
+                          Display Order
                         </span>
                         <input
                           type="number"
-                          min={1}
-                          value={edit.prep_time_minutes ?? item.prep_time_minutes ?? 10}
+                          min={0}
+                          value={edit.sort_order ?? item.sort_order ?? 0}
                           onChange={(e) =>
                             setMenuEdits((p) => ({
                               ...p,
-                              [item.id]: { ...p[item.id], prep_time_minutes: e.target.value },
+                              [item.id]: { ...p[item.id], sort_order: e.target.value },
                             }))
                           }
                           className="w-full rounded-lg border border-midnight/15 px-2.5 py-1.5 font-mono"
@@ -1085,6 +1141,18 @@ export function AdminPage() {
                           className="flex-1 rounded-full bg-midnight py-2 text-[11px] font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
                         >
                           Save Changes
+                        </button>
+                      )}
+                      {adminInfo.role === 'OWNER' && (
+                        <button
+                          type="button"
+                          disabled={savingId === item.id}
+                          onClick={() => handleDeleteMenuItem(item)}
+                          title="Delete product (Owner only)"
+                          className="flex items-center justify-center rounded-full border border-red-200 px-3 py-2 text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                          aria-label={`Delete ${item.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
@@ -1509,71 +1577,188 @@ export function AdminPage() {
         {/* H. SETTINGS & OWNER ADMIN MANAGEMENT */}
         {activeTab === 'settings' && (
           <div className="space-y-6">
-            {/* Manual 3-Timing Editor */}
-            <form
-              onSubmit={handleSaveHomepage}
-              className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-4"
-            >
-              <div className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-emerald-brand" />
-                <h2 className="font-display text-2xl font-semibold text-midnight">
-                  Ordering & Collection Timings
-                </h2>
-              </div>
-              <p className="text-xs text-midnight/65">
-                Manually set the 3 customer-facing timings displayed on the website.
-              </p>
-              <div className="grid gap-4 sm:grid-cols-3 text-xs">
-                <label className="space-y-1.5">
-                  <span className="font-semibold uppercase tracking-wider text-midnight/75">
-                    Order Opens
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="e.g. 11:00 AM IST"
-                    value={homepageForm.order_opens || ''}
-                    onChange={(e) =>
-                      setHomepageForm({ ...homepageForm, order_opens: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight"
-                  />
-                </label>
-                <label className="space-y-1.5">
-                  <span className="font-semibold uppercase tracking-wider text-midnight/75">
-                    Order Before
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="e.g. 10:30 PM IST"
-                    value={homepageForm.order_before || ''}
-                    onChange={(e) =>
-                      setHomepageForm({ ...homepageForm, order_before: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight"
-                  />
-                </label>
-                <label className="space-y-1.5">
-                  <span className="font-semibold uppercase tracking-wider text-midnight/75">
-                    Orders Delivery At
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="e.g. 11:00 AM – 11:00 PM IST at VIT-AP Main Gate"
-                    value={homepageForm.orders_delivery_at || ''}
-                    onChange={(e) =>
-                      setHomepageForm({ ...homepageForm, orders_delivery_at: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight"
-                  />
-                </label>
-              </div>
-              <button
-                type="submit"
-                className="rounded-full bg-midnight px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+            {adminInfo.role === 'OWNER' && (
+              <form
+                onSubmit={handleSaveStoreConfig}
+                className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-6"
               >
-                Save Timings
-              </button>
-            </form>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-midnight/10 pb-4">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-5 w-5 text-emerald-brand" />
+                    <div>
+                      <h2 className="font-display text-2xl font-semibold text-midnight">
+                        Store Contact &amp; Ordering Schedule (IST)
+                      </h2>
+                      <p className="text-xs text-midnight/65">
+                        All schedule rules are enforced server-side in Asia/Kolkata (IST).
+                      </p>
+                    </div>
+                  </div>
+                  {dashboard?.schedule?.statusBanner && (
+                    <span className="rounded-full bg-midnight px-3.5 py-1.5 font-mono text-[11px] text-champagne">
+                      {dashboard.schedule.state}: {dashboard.schedule.serverHHMM_IST} IST
+                    </span>
+                  )}
+                </div>
+
+                {/* 1. Business Contact Number & 5. Ordering Open/Closed Status */}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4 text-xs">
+                    <span className="font-semibold uppercase tracking-wider text-midnight/80">
+                      1. Business Contact Number
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      value={storeConfigForm.contact_phone}
+                      onChange={(e) =>
+                        setStoreConfigForm({
+                          ...storeConfigForm,
+                          contact_phone: e.target.value.replace(/\D/g, '').slice(0, 10),
+                        })
+                      }
+                      className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2.5 font-mono text-sm text-midnight"
+                    />
+                  </label>
+
+                  <div className="flex items-center justify-between rounded-xl border border-midnight/10 bg-ivory/40 p-4 text-xs">
+                    <div>
+                      <p className="font-semibold uppercase tracking-wider text-midnight/80">
+                        5. Ordering Open/Closed Status
+                      </p>
+                      <p className="mt-1 text-midnight/65">
+                        {storeConfigForm.ordering_enabled
+                          ? 'Store is accepting orders within scheduled hours.'
+                          : 'Ordering is manually paused.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStoreConfigForm((prev) => ({
+                          ...prev,
+                          ordering_enabled: !prev.ordering_enabled,
+                        }))
+                      }
+                      className={`rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${
+                        storeConfigForm.ordering_enabled
+                          ? 'bg-emerald-brand text-white'
+                          : 'bg-red-600 text-white'
+                      }`}
+                    >
+                      {storeConfigForm.ordering_enabled ? 'OPEN' : 'CLOSED'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. Ordering Start Time, 3. Advance-Order Deadline, 4. Delivery Window */}
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                  <label className="space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4">
+                    <span className="font-semibold uppercase tracking-wider text-midnight/80">
+                      2. Ordering Start Time
+                    </span>
+                    <input
+                      type="time"
+                      required
+                      value={storeConfigForm.order_start_time}
+                      onChange={(e) =>
+                        setStoreConfigForm({ ...storeConfigForm, order_start_time: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2 font-mono text-sm text-midnight"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4">
+                    <span className="font-semibold uppercase tracking-wider text-midnight/80">
+                      3. Advance-Order Deadline
+                    </span>
+                    <input
+                      type="time"
+                      required
+                      value={storeConfigForm.advance_order_deadline}
+                      onChange={(e) =>
+                        setStoreConfigForm({
+                          ...storeConfigForm,
+                          advance_order_deadline: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2 font-mono text-sm text-midnight"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4">
+                    <span className="font-semibold uppercase tracking-wider text-midnight/80">
+                      Ordering Close Time
+                    </span>
+                    <input
+                      type="time"
+                      required
+                      value={storeConfigForm.ordering_close_time}
+                      onChange={(e) =>
+                        setStoreConfigForm({
+                          ...storeConfigForm,
+                          ordering_close_time: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2 font-mono text-sm text-midnight"
+                    />
+                  </label>
+
+                  <div className="space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4">
+                    <span className="font-semibold uppercase tracking-wider text-midnight/80">
+                      4. Delivery Window
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="time"
+                        required
+                        value={storeConfigForm.delivery_window_start}
+                        onChange={(e) =>
+                          setStoreConfigForm({
+                            ...storeConfigForm,
+                            delivery_window_start: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-lg border border-midnight/15 bg-white px-2 py-2 font-mono text-xs text-midnight"
+                      />
+                      <span>–</span>
+                      <input
+                        type="time"
+                        required
+                        value={storeConfigForm.delivery_window_end}
+                        onChange={(e) =>
+                          setStoreConfigForm({
+                            ...storeConfigForm,
+                            delivery_window_end: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-lg border border-midnight/15 bg-white px-2 py-2 font-mono text-xs text-midnight"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 6. Homepage Announcements shortcut + Save */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('announcements')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-midnight/20 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-midnight hover:bg-ivory"
+                  >
+                    <Megaphone className="h-3.5 w-3.5 text-emerald-brand" />
+                    <span>6. Manage Homepage Announcements</span>
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="rounded-full bg-midnight px-7 py-3 text-xs font-semibold uppercase tracking-wider text-champagne shadow-editorial hover:bg-emerald-brand hover:text-white"
+                  >
+                    Save Store Settings
+                  </button>
+                </div>
+              </form>
+            )}
 
             {adminInfo.role === 'OWNER' && (
               <div className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-5">

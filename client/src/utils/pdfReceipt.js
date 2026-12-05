@@ -73,7 +73,7 @@ export async function downloadOrderReceiptPDF(order) {
   // Customer & Collection Summary Box
   doc.setFillColor(247, 243, 233); // #F7F3E9
   doc.setDrawColor(217, 198, 160);
-  doc.roundedRect(margin, y, pageWidth - margin * 2, 108, 8, 8, 'FD');
+  doc.roundedRect(margin, y, pageWidth - margin * 2, 122, 8, 8, 'FD');
 
   doc.setTextColor(23, 26, 24); // #171A18
   doc.setFont('helvetica', 'bold');
@@ -83,13 +83,14 @@ export async function downloadOrderReceiptPDF(order) {
   const rightColX = pageWidth / 2 + 12;
 
   doc.text('CUSTOMER', leftColX, y + 22);
-  doc.text('COLLECTION LOCATION', rightColX, y + 22);
+  doc.text('COLLECTION & DELIVERY', rightColX, y + 22);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.text(String(order.customer_name || '-'), leftColX, y + 38);
   doc.text(`Mobile: ${order.mobile || '-'}`, leftColX, y + 54);
   doc.text(`Date: ${formatDateTimeIST(order.created_at)}`, leftColX, y + 70);
+  doc.text(`Support: ${order.contact_phone || '7032593577'}`, leftColX, y + 86);
 
   doc.text(String(order.collection_location || 'VIT-AP Main Gate'), rightColX, y + 38);
   doc.text('Payment: At Collection (No advance required)', rightColX, y + 54);
@@ -102,7 +103,12 @@ export async function downloadOrderReceiptPDF(order) {
   }
   doc.text(`Payment Status: ${order.payment_status || 'PENDING'}`, rightColX, y + 70);
 
-  y += 136;
+  if (order.delivery_window) {
+    doc.setTextColor(16, 45, 39);
+    doc.text(`EXPECTED DELIVERY WINDOW: ${order.delivery_window}`, leftColX, y + 108);
+  }
+
+  y += 148;
 
   // Items Table Header
   doc.setFillColor(16, 45, 39);

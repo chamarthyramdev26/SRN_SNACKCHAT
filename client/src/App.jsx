@@ -28,6 +28,7 @@ import { CartProvider, useCart } from './context/CartContext';
 import { INITIAL_MENU_ITEMS } from './data/menuData';
 import { api } from './services/api';
 import { formatINR } from './utils/formatters';
+import { DEFAULT_STORE_CONFIG, evaluateClientSchedule } from './utils/schedule';
 
 const INTRO_STORAGE_KEY = 'snackchat_srn_intro_seen_v1';
 const SEEN_POPUP_KEY = 'snackchat_srn_seen_popups_v1';
@@ -52,7 +53,9 @@ function AppShell() {
   const [menuItems, setMenuItems] = useState(INITIAL_MENU_ITEMS);
   const [categories, setCategories] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
-  const [homepage, setHomepage] = useState({});
+  const [storeConfig, setStoreConfig] = useState(DEFAULT_STORE_CONFIG);
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [scheduleTick, setScheduleTick] = useState(0);
 
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -73,13 +76,11 @@ function AppShell() {
     }
   });
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
+  const loadPublicState = useCallback(() => {
+    return Promise.all([
       api.fetchMenu().catch(() => null),
       api.fetchPublicConfig().catch(() => null),
     ]).then(([menuRes, cfgRes]) => {
-      if (!active) return;
       if (Array.isArray(menuRes?.items) && menuRes.items.length > 0) {
         setMenuItems(menuRes.items);
       }
@@ -99,13 +100,32 @@ function AppShell() {
             }
           }
         }
-        if (cfgRes.homepage) setHomepage(cfgRes.homepage);
+        if (cfgRes.storeConfig) {
+          setStoreConfig(cfgRes.storeConfig);
+        }
+        if (cfgRes.schedule?.serverTimeISO) {
+          const offset = new Date(cfgRes.schedule.serverTimeISO).getTime() - Date.now();
+          if (Number.isFinite(offset)) setServerOffsetMs(offset);
+        }
       }
     });
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadPublicState();
+    const configPoll = setInterval(loadPublicState, 60000);
+    const clockTick = setInterval(() => setScheduleTick((t) => t + 1), 15000);
+    return () => {
+      clearInterval(configPoll);
+      clearInterval(clockTick);
+    };
+  }, [loadPublicState]);
+
+  const schedule = useMemo(
+    () => evaluateClientSchedule(storeConfig, serverOffsetMs),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [storeConfig, serverOffsetMs, scheduleTick]
+  );
 
   // Support ?highlight=<productId> from announcement CTAs
   useEffect(() => {
@@ -119,18 +139,6 @@ function AppShell() {
       }
     }
   }, [searchParams, menuItems, setSearchParams]);
-
-  // Calculate estimated preparation time based on selected items' prep_time_minutes
-  const estimatedPrepMinutes = useMemo(() => {
-    if (cartItems.length === 0) return null;
-    let maxPrep = 5;
-    for (const ci of cartItems) {
-      const full = menuItems.find((m) => m.id === ci.id);
-      const itemPrep = full?.prep_time_minutes || 10;
-      if (itemPrep > maxPrep) maxPrep = itemPrep;
-    }
-    return Math.min(maxPrep + Math.max(totalCount - 1, 0) * 2, 45);
-  }, [cartItems, menuItems, totalCount]);
 
   const handleIntroComplete = useCallback(() => {
     setShowIntro(false);
@@ -211,7 +219,7 @@ function AppShell() {
                     menuItems={menuItems}
                     categories={categories}
                     announcements={announcements}
-                    homepage={homepage}
+                    schedule={schedule}
                     cartItems={cartItems}
                     onAdd={addItem}
                     onIncrement={incrementItem}
@@ -228,6 +236,7 @@ function AppShell() {
                   <MenuPage
                     menuItems={menuItems}
                     categories={categories}
+                    schedule={schedule}
                     cartItems={cartItems}
                     onAdd={addItem}
                     onIncrement={incrementItem}
@@ -245,7 +254,9 @@ function AppShell() {
                     items={cartItems}
                     subtotal={subtotal}
                     total={total}
-                    estimatedPrepMinutes={estimatedPrepMinutes}
+                    deliveryWindow={schedule.deliveryWindow}
+                    orderingOpen={schedule.isOpen}
+                    scheduleBanner={schedule.statusBanner}
                     onIncrement={incrementItem}
                     onDecrement={decrementItem}
                     onRemove={removeItem}
@@ -258,7 +269,7 @@ function AppShell() {
               path="/my-orders"
               element={
                 <PageTransition>
-                  <MyOrdersPage />
+                  <MyOrdersPage contactPhone={schedule.contactPhone} />
                 </PageTransition>
               }
             />
@@ -278,7 +289,7 @@ function AppShell() {
                     menuItems={menuItems}
                     categories={categories}
                     announcements={announcements}
-                    homepage={homepage}
+                    schedule={schedule}
                     cartItems={cartItems}
                     onAdd={addItem}
                     onIncrement={incrementItem}
@@ -292,9 +303,9 @@ function AppShell() {
         </AnimatePresence>
       </main>
 
-      {!isAdminRoute && <Footer homepage={homepage} />}
+      {!isAdminRoute && <Footer schedule={schedule} />}
 
-      {/* Floating Bottom Cart Bar (All Viewports, navigates to /cart) */}
+      {/* Floating Bottom Cart Bar */}
       <AnimatePresence>
         {showFloatingCart && (
           <motion.div
@@ -337,6 +348,9 @@ function AppShell() {
         items={cartItems}
         subtotal={subtotal}
         total={total}
+        deliveryWindow={schedule.deliveryWindow}
+        orderingOpen={schedule.isOpen}
+        scheduleBanner={schedule.statusBanner}
         onIncrement={incrementItem}
         onDecrement={decrementItem}
         onRemove={removeItem}
@@ -348,13 +362,20 @@ function AppShell() {
         onClose={() => setCheckoutOpen(false)}
         items={cartItems}
         total={total}
-        estimatedPrepMinutes={estimatedPrepMinutes}
+        deliveryStartLabel={schedule.deliveryStartLabel}
+        deliveryEndLabel={schedule.deliveryEndLabel}
+        deliveryWindow={schedule.deliveryWindow}
+        orderingOpen={schedule.isOpen}
+        scheduleBanner={schedule.statusBanner}
         onSubmitOrder={handlePlaceOrder}
       />
 
       <ProductDetailModal
         item={selectedProduct}
         quantity={selectedQuantity}
+        deliveryWindow={schedule.deliveryWindow}
+        orderingOpen={schedule.isOpen}
+        scheduleBanner={schedule.statusBanner}
         onClose={() => setSelectedProduct(null)}
         onAdd={addItem}
         onIncrement={incrementItem}

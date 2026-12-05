@@ -2,8 +2,8 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '../config/supabase.js';
-import { env } from '../config/env.js';
 import { orderLimiter, lookupLimiter } from '../middleware/rateLimiters.js';
+import { DEFAULT_STORE_CONFIG, evaluateSchedule } from '../utils/schedule.js';
 
 const router = Router();
 
@@ -25,6 +25,15 @@ const createOrderSchema = z.object({
   idempotencyKey: z.string().trim().max(120).optional(),
 });
 
+async function getLiveSchedule(supabase) {
+  const { data } = await supabase
+    .from('site_settings')
+    .select('value')
+    .eq('key', 'store_config')
+    .maybeSingle();
+  return evaluateSchedule(data?.value || DEFAULT_STORE_CONFIG);
+}
+
 router.post('/', orderLimiter, async (req, res, next) => {
   try {
     const parsed = createOrderSchema.safeParse(req.body);
@@ -42,7 +51,15 @@ router.post('/', orderLimiter, async (req, res, next) => {
 
     const supabase = getSupabaseAdmin();
 
-    // Primary call using PAY_AT_COLLECTION (with safe fallback if 004 migration is pending)
+    // Server-side IST schedule validation (never trust client clock)
+    const schedule = await getLiveSchedule(supabase);
+    if (!schedule.isOpen) {
+      return res.status(403).json({
+        error: schedule.statusBanner,
+        scheduleState: schedule.state,
+      });
+    }
+
     let { data, error } = await supabase.rpc('create_snackchat_order', {
       p_customer_name: customerName,
       p_mobile: mobile,
@@ -52,9 +69,6 @@ router.post('/', orderLimiter, async (req, res, next) => {
     });
 
     if (error && /Invalid payment method/i.test(error.message || '')) {
-      console.warn(
-        '[orders] DB function expects legacy payment_method; please run 004_upgrade_platform.sql. Retrying with Cash.'
-      );
       ({ data, error } = await supabase.rpc('create_snackchat_order', {
         p_customer_name: customerName,
         p_mobile: mobile,
@@ -73,18 +87,34 @@ router.post('/', orderLimiter, async (req, res, next) => {
       return res.status(400).json({ error: error.message || 'Unable to create order.' });
     }
 
-    const estPrep = data?.estimated_prep_minutes
-      ? `${data.estimated_prep_minutes} mins`
-      : env.estimatedCollectionTime || null;
+    // Snapshot delivery window & contact phone onto the order row for historical receipt integrity
+    if (data?.id) {
+      await supabase
+        .from('orders')
+        .update({
+          delivery_window_snapshot: schedule.deliveryWindow,
+          contact_phone_snapshot: schedule.contactPhone,
+        })
+        .eq('id', data.id)
+        .then(() => {})
+        .catch(() => {});
+    }
 
     const responseOrder = {
-      ...data,
+      id: data.id,
       order_id: data.order_id || data.order_code,
       order_code: data.order_code || data.order_id,
+      customer_name: data.customer_name,
+      mobile: data.mobile,
       collection_location: data.collection_location || 'VIT-AP Main Gate',
       payment_method: 'PAY_AT_COLLECTION',
       payment_status: data.payment_status || 'PENDING',
-      estimated_collection_time: estPrep,
+      order_status: data.order_status || 'PENDING',
+      total_amount: data.total_amount,
+      delivery_window: schedule.deliveryWindow,
+      contact_phone: schedule.contactPhone,
+      created_at: data.created_at,
+      items: data.items || [],
     };
 
     return res.status(201).json({ order: responseOrder });
@@ -104,14 +134,27 @@ router.get('/lookup', lookupLimiter, async (req, res, next) => {
     }
 
     const supabase = getSupabaseAdmin();
-    const { data: orders, error } = await supabase
+    const schedule = await getLiveSchedule(supabase);
+
+    let { data: orders, error } = await supabase
       .from('orders')
       .select(
-        'id, order_code, customer_name, customer_mobile, payment_method, payment_status, order_status, total_amount, created_at, order_items(menu_item_id, item_name, unit_price, quantity, line_total)'
+        'id, order_code, customer_name, customer_mobile, payment_method, payment_status, order_status, total_amount, delivery_window_snapshot, contact_phone_snapshot, created_at, order_items(menu_item_id, item_name, unit_price, quantity, line_total)'
       )
       .eq('customer_mobile', mobile)
       .order('created_at', { ascending: false })
       .limit(20);
+
+    if (error && /column .* does not exist/i.test(error.message || '')) {
+      ({ data: orders, error } = await supabase
+        .from('orders')
+        .select(
+          'id, order_code, customer_name, customer_mobile, payment_method, payment_status, order_status, total_amount, created_at, order_items(menu_item_id, item_name, unit_price, quantity, line_total)'
+        )
+        .eq('customer_mobile', mobile)
+        .order('created_at', { ascending: false })
+        .limit(20));
+    }
 
     if (error) {
       console.error('[orders] lookup failed:', error.message);
@@ -128,6 +171,8 @@ router.get('/lookup', lookupLimiter, async (req, res, next) => {
       payment_status: o.payment_status,
       order_status: o.order_status,
       total_amount: o.total_amount,
+      delivery_window: o.delivery_window_snapshot || schedule.deliveryWindow,
+      contact_phone: o.contact_phone_snapshot || schedule.contactPhone,
       created_at: o.created_at,
       items: o.order_items || [],
     }));

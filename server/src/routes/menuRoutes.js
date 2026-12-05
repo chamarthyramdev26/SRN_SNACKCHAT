@@ -7,10 +7,9 @@ router.get('/', async (_req, res, next) => {
   try {
     const supabase = getSupabaseAdmin();
 
-    // Select all columns safely so both pre- and post-004 schemas work
     const { data, error } = await supabase
       .from('menu_items')
-      .select('*')
+      .select('id, name, category, subcategory, price, dietary, description, image_url, badge, featured, available, is_active, sort_order')
       .order('sort_order', { ascending: true });
 
     if (error) throw error;
@@ -18,10 +17,20 @@ router.get('/', async (_req, res, next) => {
     const items = (data || [])
       .filter((item) => item.is_active !== false)
       .map((item) => ({
-        ...item,
-        image: item.image_url || item.image || '',
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        subcategory: item.subcategory,
+        price: item.price,
+        dietary: item.dietary,
+        description: item.description,
+        image: item.image_url || '',
+        image_url: item.image_url || '',
+        badge: item.badge,
+        featured: item.featured,
         is_available: item.available !== false,
-        prep_time_minutes: item.prep_time_minutes || 10,
+        available: item.available !== false,
+        sort_order: item.sort_order,
       }));
 
     return res.json({ items });

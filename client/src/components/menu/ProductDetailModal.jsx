@@ -1,11 +1,14 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Minus, Clock, Sparkles, MapPin } from 'lucide-react';
+import { X, Plus, Minus, Sparkles, MapPin, Truck } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
 import { DietaryMark } from './ProductCard';
 
 export function ProductDetailModal({
   item,
   quantity = 0,
+  deliveryWindow = '',
+  orderingOpen = true,
+  scheduleBanner = '',
   onClose,
   onAdd,
   onIncrement,
@@ -80,10 +83,12 @@ export function ProductDetailModal({
             <p className="text-sm leading-relaxed text-midnight/75">{item.description}</p>
 
             <div className="flex flex-wrap items-center gap-3 text-xs text-midnight/75">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-midnight/12 bg-white px-3 py-1.5">
-                <Clock className="h-3.5 w-3.5 text-emerald-brand" />
-                Prep time: ~{item.prep_time_minutes || 10} mins
-              </span>
+              {deliveryWindow && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-midnight/12 bg-white px-3 py-1.5">
+                  <Truck className="h-3.5 w-3.5 text-emerald-brand" />
+                  Delivery Window: <strong>{deliveryWindow}</strong>
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 rounded-full border border-midnight/12 bg-white px-3 py-1.5">
                 <MapPin className="h-3.5 w-3.5 text-emerald-brand" />
                 VIT-AP Main Gate
@@ -94,6 +99,10 @@ export function ProductDetailModal({
               {unavailable ? (
                 <div className="w-full rounded-full bg-midnight/10 py-3.5 text-center font-mono text-xs uppercase tracking-widest text-midnight/60">
                   Currently Sold Out
+                </div>
+              ) : !orderingOpen ? (
+                <div className="w-full rounded-2xl border border-champagne/60 bg-champagne/20 px-4 py-3 text-center text-xs font-medium text-midnight">
+                  {scheduleBanner || 'Ordering is currently closed.'}
                 </div>
               ) : quantity > 0 ? (
                 <div className="flex items-center justify-between rounded-full bg-midnight p-2 text-ivory">

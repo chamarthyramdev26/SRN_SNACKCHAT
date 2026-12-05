@@ -5,7 +5,7 @@ import {
   Download,
   MapPin,
   Sparkles,
-  Clock,
+  Truck,
   X,
   MessageSquareHeart,
   User,
@@ -144,10 +144,27 @@ export function OrderSuccessModal({ order, onClose, onOpenFeedback }) {
                   </span>
                 </span>
               </div>
-              {order.estimated_collection_time && (
+              {order.delivery_window && (
                 <div className="sm:col-span-2 flex items-center gap-2 border-t border-midnight/10 pt-2.5 text-emerald-brand font-medium">
-                  <Clock className="h-4 w-4 shrink-0" />
-                  <span>Estimated collection time: {order.estimated_collection_time}</span>
+                  <Truck className="h-4 w-4 shrink-0" />
+                  <span>
+                    Expected Delivery Window:{' '}
+                    <strong className="font-mono">{order.delivery_window}</strong>
+                  </span>
+                </div>
+              )}
+              {order.contact_phone && (
+                <div className="sm:col-span-2 flex items-center gap-2 text-xs text-midnight/80">
+                  <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-brand" />
+                  <span>
+                    Customer Support:{' '}
+                    <a
+                      href={`tel:${order.contact_phone}`}
+                      className="font-mono font-semibold text-midnight underline"
+                    >
+                      {order.contact_phone}
+                    </a>
+                  </span>
                 </div>
               )}
             </div>

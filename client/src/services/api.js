@@ -83,6 +83,12 @@ export const api = {
       body: JSON.stringify(updates),
     }),
 
+  adminDeleteMenuItem: (token, itemId) =>
+    request(`/admin/menu/${itemId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+
   // Admin Categories
   adminUpsertCategory: (token, payload) =>
     request('/admin/categories', {
@@ -91,9 +97,16 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  // Admin Homepage & Settings
+  // Admin Homepage & Store Schedule Settings
   adminUpdateHomepage: (token, value) =>
     request('/admin/settings/homepage', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(value),
+    }),
+
+  adminUpdateStoreConfig: (token, value) =>
+    request('/admin/settings/store', {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(value),

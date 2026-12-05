@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Phone, Search, Download, ReceiptText, MapPin, Loader2, AlertCircle } from 'lucide-react';
+import { Phone, Search, Download, ReceiptText, MapPin, Truck, Loader2, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
 import { formatINR, formatDateTimeIST } from '../utils/formatters';
 import { downloadOrderReceiptPDF } from '../utils/pdfReceipt';
 
-export function MyOrdersPage() {
+export function MyOrdersPage({ contactPhone = '7032593577' }) {
   const [mobile, setMobile] = useState('');
   const [orders, setOrders] = useState([]);
   const [searched, setSearched] = useState(false);
@@ -156,6 +156,15 @@ export function MyOrdersPage() {
                     <MapPin className="h-3.5 w-3.5 text-emerald-brand" />
                     <span>{order.collection_location || 'VIT-AP Main Gate'}</span>
                   </p>
+                  {order.delivery_window && (
+                    <p className="flex items-center gap-1.5 text-xs text-midnight/75">
+                      <Truck className="h-3.5 w-3.5 text-emerald-brand" />
+                      <span>
+                        Delivery Window:{' '}
+                        <strong className="font-mono">{order.delivery_window}</strong>
+                      </span>
+                    </p>
+                  )}
                   <p className="font-mono text-base font-semibold text-midnight">
                     Total: {formatINR(order.total_amount)}
                   </p>
