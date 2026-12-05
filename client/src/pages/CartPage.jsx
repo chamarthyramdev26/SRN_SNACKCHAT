@@ -73,10 +73,13 @@ export function CartPage({
           {/* Items List */}
           <div className="lg:col-span-7 space-y-4">
             <AnimatePresence>
-              {items.map((item) => (
+              {items.map((item) => {
+                const rowKey = item.cartKey || item.id;
+                const hasExtras = Array.isArray(item.extras) && item.extras.length > 0;
+                return (
                 <motion.div
                   layout
-                  key={item.id}
+                  key={rowKey}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -20 }}
@@ -95,15 +98,22 @@ export function CartPage({
                         {item.name}
                       </h3>
                     </div>
-                    <p className="mt-0.5 font-mono text-xs text-midnight/60">
-                      {formatINR(item.price)} each
-                    </p>
+                    {hasExtras ? (
+                      <p className="mt-0.5 text-xs text-emerald-brand">
+                        Base {formatINR(item.basePrice ?? item.price)} +{' '}
+                        {item.extras.map((e) => `${e.name} (${formatINR(e.price)})`).join(', ')}
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 font-mono text-xs text-midnight/60">
+                        {formatINR(item.price)} each
+                      </p>
+                    )}
 
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="inline-flex items-center gap-2 rounded-full border border-midnight/15 bg-ivory p-1">
                         <button
                           type="button"
-                          onClick={() => onDecrement(item.id)}
+                          onClick={() => onDecrement(rowKey)}
                           className="flex h-7 w-7 items-center justify-center rounded-full text-midnight transition hover:bg-midnight hover:text-champagne"
                           aria-label={`Decrease ${item.name}`}
                         >
@@ -114,7 +124,7 @@ export function CartPage({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onIncrement(item.id)}
+                          onClick={() => onIncrement(rowKey)}
                           className="flex h-7 w-7 items-center justify-center rounded-full text-midnight transition hover:bg-midnight hover:text-champagne"
                           aria-label={`Increase ${item.name}`}
                         >
@@ -128,7 +138,7 @@ export function CartPage({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onRemove(item.id)}
+                          onClick={() => onRemove(rowKey)}
                           className="rounded-full p-1.5 text-midnight/45 transition hover:bg-red-50 hover:text-red-600"
                           aria-label={`Remove ${item.name}`}
                         >
@@ -138,7 +148,8 @@ export function CartPage({
                     </div>
                   </div>
                 </motion.div>
-              ))}
+                );
+              })}
             </AnimatePresence>
           </div>
 

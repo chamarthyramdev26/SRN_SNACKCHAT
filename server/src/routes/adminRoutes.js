@@ -700,10 +700,6 @@ const storeConfigSchema = z
       .regex(/^[6-9]\d{9}$/, 'Contact number must be a valid 10-digit Indian mobile number'),
     ordering_enabled: z.boolean(),
     order_start_time: z.string().trim().regex(hhmmRegex, 'Invalid ordering start time (HH:MM)'),
-    advance_order_deadline: z
-      .string()
-      .trim()
-      .regex(hhmmRegex, 'Invalid advance-order deadline (HH:MM)'),
     ordering_close_time: z
       .string()
       .trim()

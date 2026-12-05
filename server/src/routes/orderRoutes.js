@@ -18,6 +18,7 @@ const createOrderSchema = z.object({
       z.object({
         id: z.string().trim().min(1).max(80),
         quantity: z.number().int().min(1).max(50),
+        extras: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
       })
     )
     .min(1, 'At least one item is required')

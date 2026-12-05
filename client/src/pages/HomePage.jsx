@@ -77,7 +77,10 @@ export function HomePage({
       : DEFAULT_TICKER_ITEMS;
 
   const offerBanners = announcements.filter((a) => a.offer_details || a.description);
-  const quantityMap = Object.fromEntries(cartItems.map((c) => [c.id, c.quantity]));
+  const quantityMap = cartItems.reduce((acc, c) => {
+    acc[c.id] = (acc[c.id] || 0) + c.quantity;
+    return acc;
+  }, {});
 
   return (
     <div className="bg-editorial-canvas overflow-hidden">
@@ -250,7 +253,7 @@ export function HomePage({
       <section className="bg-white/60 py-14 backdrop-blur-sm">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
           {/* Compact Ordering Info Bar */}
-          <div className="grid gap-3 rounded-2xl border border-midnight/12 bg-midnight p-4 text-ivory sm:grid-cols-4">
+          <div className="grid gap-3 rounded-2xl border border-midnight/12 bg-midnight p-4 text-ivory sm:grid-cols-3">
             <div className="flex items-start gap-2.5">
               {orderingOpen ? (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
@@ -262,19 +265,6 @@ export function HomePage({
                   {orderingOpen ? 'ORDERING OPEN' : 'ORDERING CLOSED'}
                 </p>
                 <p className="mt-0.5 font-medium text-ivory">{schedule.statusBanner}</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
-              <div className="text-xs">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
-                  Advance Deadline
-                </p>
-                <p className="mt-0.5 font-medium text-ivory">
-                  {schedule.deadlineMessage ||
-                    `Place your order before ${schedule.deadlineLabel || '3:30 PM'} IST.`}
-                </p>
               </div>
             </div>
 

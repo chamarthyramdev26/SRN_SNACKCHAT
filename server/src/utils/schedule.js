@@ -2,7 +2,6 @@ export const DEFAULT_STORE_CONFIG = {
   contact_phone: '7032593577',
   ordering_enabled: true,
   order_start_time: '16:00',
-  advance_order_deadline: '15:30',
   ordering_close_time: '22:30',
   delivery_window_start: '17:00',
   delivery_window_end: '18:00',
@@ -55,25 +54,27 @@ export function getISTNowInfo(now = new Date()) {
 
 export function isWithinWindow(nowMin, startMin, endMin) {
   if (startMin === null || endMin === null) return true;
-  if (startMin === endMin) return true; // 24h
+  if (startMin === endMin) return true;
   if (startMin < endMin) {
     return nowMin >= startMin && nowMin < endMin;
   }
-  // Crosses midnight (e.g. 16:00 -> 02:00)
   return nowMin >= startMin || nowMin < endMin;
 }
 
 export function evaluateSchedule(rawConfig = {}, now = new Date()) {
-  const cfg = { ...DEFAULT_STORE_CONFIG, ...(rawConfig || {}) };
+  const cfg = {
+    ...DEFAULT_STORE_CONFIG,
+    ...(rawConfig || {}),
+  };
+  delete cfg.advance_order_deadline;
+
   const ist = getISTNowInfo(now);
   const nowMin = ist.minutesSinceMidnight;
 
   const startMin = parseTimeToMinutes(cfg.order_start_time);
   const closeMin = parseTimeToMinutes(cfg.ordering_close_time);
-  const deadlineMin = parseTimeToMinutes(cfg.advance_order_deadline);
 
   const startLabel = formatTime12h(cfg.order_start_time);
-  const deadlineLabel = formatTime12h(cfg.advance_order_deadline);
   const closeLabel = formatTime12h(cfg.ordering_close_time);
   const deliveryWindow = formatDeliveryWindow(
     cfg.delivery_window_start,
@@ -85,13 +86,11 @@ export function evaluateSchedule(rawConfig = {}, now = new Date()) {
   let isOpen = false;
   let state = 'CLOSED_BY_OWNER';
   let statusBanner = 'Ordering is currently closed.';
-  let deadlinePassed = false;
-  let deadlineMessage = '';
 
   if (!cfg.ordering_enabled) {
     isOpen = false;
     state = 'CLOSED_BY_OWNER';
-    statusBanner = `Ordering is currently closed. Please check back or call ${cfg.contact_phone}.`;
+    statusBanner = `Ordering is currently closed. Call ${cfg.contact_phone} for assistance.`;
   } else if (!isWithinWindow(nowMin, startMin, closeMin)) {
     isOpen = false;
     state = 'BEFORE_OPEN';
@@ -100,33 +99,13 @@ export function evaluateSchedule(rawConfig = {}, now = new Date()) {
     isOpen = true;
     state = 'OPEN';
     statusBanner = `ORDERING OPEN • Accepting orders until ${closeLabel} IST.`;
-
-    if (deadlineMin !== null) {
-      // Check if deadline is inside the active window before closeMin
-      const beforeDeadline = isWithinWindow(nowMin, startMin, deadlineMin);
-      // If deadline is configured before start time (e.g. 3:30 PM advance deadline for 4:00 PM start),
-      // once ordering starts at 4:00 PM the advance deadline has already passed.
-      const deadlineIsAfterStart =
-        startMin !== null && closeMin !== null && isWithinWindow(deadlineMin, startMin, closeMin);
-
-      if (deadlineIsAfterStart && beforeDeadline) {
-        deadlinePassed = false;
-        deadlineMessage = `Place your order before ${deadlineLabel} IST.`;
-      } else {
-        deadlinePassed = true;
-        deadlineMessage = `Advance-order deadline (${deadlineLabel} IST) has passed.`;
-      }
-    }
   }
 
   return {
     isOpen,
     state,
     statusBanner,
-    deadlinePassed,
-    deadlineMessage,
     startLabel,
-    deadlineLabel,
     closeLabel,
     deliveryWindow,
     deliveryStartLabel,

@@ -141,7 +141,8 @@ export async function downloadOrderReceiptPDF(order) {
     }
 
     doc.setTextColor(23, 26, 24);
-    doc.text(String(item.item_name || item.name || ''), margin + 12, y + 16);
+    const label = String(item.item_name || item.name || '');
+    doc.text(label.slice(0, 44), margin + 12, y + 16);
     doc.text(String(item.quantity), pageWidth - margin - 175, y + 16, { align: 'right' });
     doc.text(`Rs. ${Number(item.unit_price).toLocaleString('en-IN')}`, pageWidth - margin - 95, y + 16, {
       align: 'right',
@@ -151,6 +152,15 @@ export async function downloadOrderReceiptPDF(order) {
     });
 
     y += 24;
+
+    if (Array.isArray(item.extras) && item.extras.length > 0) {
+      doc.setFontSize(8);
+      doc.setTextColor(38, 116, 91);
+      const extrasLine = '  Extras: ' + item.extras.map((e) => `${e.name} (Rs. ${e.price})`).join(', ');
+      doc.text(extrasLine.slice(0, 72), margin + 12, y + 10);
+      doc.setFontSize(10);
+      y += 16;
+    }
   });
 
   // Total Row

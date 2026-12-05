@@ -2,7 +2,6 @@ export const DEFAULT_STORE_CONFIG = {
   contact_phone: '7032593577',
   ordering_enabled: true,
   order_start_time: '16:00',
-  advance_order_deadline: '15:30',
   ordering_close_time: '22:30',
   delivery_window_start: '17:00',
   delivery_window_end: '18:00',
@@ -54,15 +53,14 @@ export function isWithinWindow(nowMin, startMin, endMin) {
 
 export function evaluateClientSchedule(rawConfig = {}, serverOffsetMs = 0) {
   const cfg = { ...DEFAULT_STORE_CONFIG, ...(rawConfig || {}) };
+  delete cfg.advance_order_deadline;
   const syncedNow = new Date(Date.now() + serverOffsetMs);
   const nowMin = getISTMinutes(syncedNow);
 
   const startMin = parseTimeToMinutes(cfg.order_start_time);
   const closeMin = parseTimeToMinutes(cfg.ordering_close_time);
-  const deadlineMin = parseTimeToMinutes(cfg.advance_order_deadline);
 
   const startLabel = formatTime12h(cfg.order_start_time);
-  const deadlineLabel = formatTime12h(cfg.advance_order_deadline);
   const closeLabel = formatTime12h(cfg.ordering_close_time);
   const deliveryStartLabel = formatTime12h(cfg.delivery_window_start);
   const deliveryEndLabel = formatTime12h(cfg.delivery_window_end);
@@ -74,8 +72,6 @@ export function evaluateClientSchedule(rawConfig = {}, serverOffsetMs = 0) {
   let isOpen = false;
   let state = 'CLOSED_BY_OWNER';
   let statusBanner = 'Ordering is currently closed.';
-  let deadlinePassed = false;
-  let deadlineMessage = '';
 
   if (!cfg.ordering_enabled) {
     isOpen = false;
@@ -89,29 +85,13 @@ export function evaluateClientSchedule(rawConfig = {}, serverOffsetMs = 0) {
     isOpen = true;
     state = 'OPEN';
     statusBanner = `ORDERING OPEN • Accepting orders until ${closeLabel} IST.`;
-
-    if (deadlineMin !== null) {
-      const deadlineIsAfterStart =
-        startMin !== null && closeMin !== null && isWithinWindow(deadlineMin, startMin, closeMin);
-      const beforeDeadline = isWithinWindow(nowMin, startMin, deadlineMin);
-      if (deadlineIsAfterStart && beforeDeadline) {
-        deadlinePassed = false;
-        deadlineMessage = `Place your order before ${deadlineLabel} IST.`;
-      } else {
-        deadlinePassed = true;
-        deadlineMessage = `Advance-order deadline (${deadlineLabel} IST) has passed.`;
-      }
-    }
   }
 
   return {
     isOpen,
     state,
     statusBanner,
-    deadlinePassed,
-    deadlineMessage,
     startLabel,
-    deadlineLabel,
     closeLabel,
     deliveryWindow,
     deliveryStartLabel,

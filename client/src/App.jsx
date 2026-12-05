@@ -18,6 +18,7 @@ import { CheckoutModal } from './components/cart/CheckoutModal';
 import { OrderSuccessModal } from './components/orders/OrderSuccessModal';
 import { FeedbackModal } from './components/orders/FeedbackModal';
 import { ProductDetailModal } from './components/menu/ProductDetailModal';
+import { PizzaCustomizeModal } from './components/menu/PizzaCustomizeModal';
 import { AnnouncementPopup } from './components/announcements/AnnouncementPopup';
 import { HomePage } from './pages/HomePage';
 import { MenuPage } from './pages/MenuPage';
@@ -50,7 +51,13 @@ function AppShell() {
     clearCart,
   } = useCart();
 
-  const [menuItems, setMenuItems] = useState(INITIAL_MENU_ITEMS);
+  const [menuItems, setMenuItems] = useState(() =>
+    INITIAL_MENU_ITEMS.filter((i) => i.category !== 'extras')
+  );
+  const [extras, setExtras] = useState(() =>
+    INITIAL_MENU_ITEMS.filter((i) => i.category === 'extras')
+  );
+  const [customizingPizza, setCustomizingPizza] = useState(null);
   const [categories, setCategories] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [slides, setSlides] = useState([]);
@@ -83,7 +90,10 @@ function AppShell() {
       api.fetchPublicConfig().catch(() => null),
     ]).then(([menuRes, cfgRes]) => {
       if (Array.isArray(menuRes?.items) && menuRes.items.length > 0) {
-        setMenuItems(menuRes.items);
+        setMenuItems(menuRes.items.filter((i) => i.category !== 'extras'));
+      }
+      if (Array.isArray(menuRes?.extras)) {
+        setExtras(menuRes.extras);
       }
       if (cfgRes) {
         if (Array.isArray(cfgRes.categories)) setCategories(cfgRes.categories);
@@ -188,8 +198,31 @@ function AppShell() {
     [clearCart]
   );
 
+  const handleAddProduct = useCallback(
+    (product) => {
+      if (!product || product.is_available === false) return;
+      if (product.category === 'pizza-studio') {
+        setSelectedProduct(null);
+        setCustomizingPizza(product);
+        return;
+      }
+      addItem(product);
+    },
+    [addItem]
+  );
+
+  const handleConfirmPizza = useCallback(
+    (pizza, selectedExtras) => {
+      addItem(pizza, selectedExtras);
+      setCustomizingPizza(null);
+    },
+    [addItem]
+  );
+
   const selectedQuantity = selectedProduct
-    ? cartItems.find((c) => c.id === selectedProduct.id)?.quantity || 0
+    ? cartItems
+        .filter((c) => c.id === selectedProduct.id)
+        .reduce((sum, c) => sum + c.quantity, 0)
     : 0;
 
   const showFloatingCart =
@@ -226,7 +259,7 @@ function AppShell() {
                     slides={slides}
                     schedule={schedule}
                     cartItems={cartItems}
-                    onAdd={addItem}
+                    onAdd={handleAddProduct}
                     onIncrement={incrementItem}
                     onDecrement={decrementItem}
                     onSelectProduct={setSelectedProduct}
@@ -243,7 +276,7 @@ function AppShell() {
                     categories={categories}
                     schedule={schedule}
                     cartItems={cartItems}
-                    onAdd={addItem}
+                    onAdd={handleAddProduct}
                     onIncrement={incrementItem}
                     onDecrement={decrementItem}
                     onSelectProduct={setSelectedProduct}
@@ -297,7 +330,7 @@ function AppShell() {
                     slides={slides}
                     schedule={schedule}
                     cartItems={cartItems}
-                    onAdd={addItem}
+                    onAdd={handleAddProduct}
                     onIncrement={incrementItem}
                     onDecrement={decrementItem}
                     onSelectProduct={setSelectedProduct}
@@ -383,9 +416,16 @@ function AppShell() {
         orderingOpen={schedule.isOpen}
         scheduleBanner={schedule.statusBanner}
         onClose={() => setSelectedProduct(null)}
-        onAdd={addItem}
+        onAdd={handleAddProduct}
         onIncrement={incrementItem}
         onDecrement={decrementItem}
+      />
+
+      <PizzaCustomizeModal
+        pizza={customizingPizza}
+        extras={extras}
+        onClose={() => setCustomizingPizza(null)}
+        onConfirm={handleConfirmPizza}
       />
 
       {!showIntro && (

@@ -40,7 +40,7 @@ export function MenuSection({
   const quantityMap = useMemo(() => {
     const map = {};
     for (const ci of cartItems) {
-      map[ci.id] = ci.quantity;
+      map[ci.id] = (map[ci.id] || 0) + ci.quantity;
     }
     return map;
   }, [cartItems]);

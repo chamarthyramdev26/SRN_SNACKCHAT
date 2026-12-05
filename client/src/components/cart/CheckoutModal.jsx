@@ -70,7 +70,11 @@ export function CheckoutModal({
       await onSubmitOrder({
         customerName: trimmedName,
         mobile: cleanedMobile,
-        items: items.map((i) => ({ id: i.id, quantity: i.quantity })),
+        items: items.map((i) => ({
+          id: i.id,
+          quantity: i.quantity,
+          extras: (i.extras || []).map((e) => e.id),
+        })),
         idempotencyKey: idempotencyKeyRef.current,
       });
       idempotencyKeyRef.current = createIdempotencyKey();

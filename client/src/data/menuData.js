@@ -9,7 +9,6 @@ export const MENU_CATEGORIES = [
     label: 'Momo Mania',
     subtitle: '6 pieces per serving with momo chutney & ketchup',
   },
-  { id: 'extras', label: 'Extras & Add-ons', subtitle: 'Elevate every plate' },
   { id: 'chill-zone', label: 'Chill Zone', subtitle: 'Crafted cold pours' },
 ];
 

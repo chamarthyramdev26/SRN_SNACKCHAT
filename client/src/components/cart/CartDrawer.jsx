@@ -100,10 +100,13 @@ export function CartDrawer({
                 </div>
               ) : (
                 <ul className="space-y-4">
-                  {items.map((item) => (
+                  {items.map((item) => {
+                    const rowKey = item.cartKey || item.id;
+                    const hasExtras = Array.isArray(item.extras) && item.extras.length > 0;
+                    return (
                     <motion.li
                       layout
-                      key={item.id}
+                      key={rowKey}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, x: 20 }}
@@ -122,15 +125,22 @@ export function CartDrawer({
                             {item.name}
                           </h3>
                         </div>
-                        <p className="mt-0.5 font-mono text-xs text-midnight/65">
-                          {formatINR(item.price)} each
-                        </p>
+                        {hasExtras ? (
+                          <p className="mt-0.5 text-[11px] text-emerald-brand">
+                            Base {formatINR(item.basePrice ?? item.price)} +{' '}
+                            {item.extras.map((e) => `${e.name} (${formatINR(e.price)})`).join(', ')}
+                          </p>
+                        ) : (
+                          <p className="mt-0.5 font-mono text-xs text-midnight/65">
+                            {formatINR(item.price)} each
+                          </p>
+                        )}
 
                         <div className="mt-2 flex items-center justify-between">
                           <div className="inline-flex items-center gap-1.5 rounded-full border border-midnight/15 bg-ivory p-0.5">
                             <button
                               type="button"
-                              onClick={() => onDecrement(item.id)}
+                              onClick={() => onDecrement(rowKey)}
                               className="flex h-6 w-6 items-center justify-center rounded-full text-midnight hover:bg-midnight hover:text-champagne"
                               aria-label={`Decrease ${item.name}`}
                             >
@@ -141,7 +151,7 @@ export function CartDrawer({
                             </span>
                             <button
                               type="button"
-                              onClick={() => onIncrement(item.id)}
+                              onClick={() => onIncrement(rowKey)}
                               className="flex h-6 w-6 items-center justify-center rounded-full text-midnight hover:bg-midnight hover:text-champagne"
                               aria-label={`Increase ${item.name}`}
                             >
@@ -155,7 +165,7 @@ export function CartDrawer({
                             </span>
                             <button
                               type="button"
-                              onClick={() => onRemove(item.id)}
+                              onClick={() => onRemove(rowKey)}
                               className="text-midnight/40 transition hover:text-red-600"
                               aria-label={`Remove ${item.name}`}
                             >
@@ -165,7 +175,8 @@ export function CartDrawer({
                         </div>
                       </div>
                     </motion.li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>

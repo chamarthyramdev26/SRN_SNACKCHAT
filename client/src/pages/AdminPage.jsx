@@ -94,7 +94,6 @@ export function AdminPage() {
     contact_phone: '7032593577',
     ordering_enabled: true,
     order_start_time: '16:00',
-    advance_order_deadline: '15:30',
     ordering_close_time: '22:30',
     delivery_window_start: '17:00',
     delivery_window_end: '18:00',
@@ -369,9 +368,10 @@ export function AdminPage() {
       if (!confirmed) return;
     }
     try {
+      const { advance_order_deadline: _ignored, ...cleanStoreConfig } = storeConfigForm;
       await api.adminUpdateStoreConfig(token, {
-        ...storeConfigForm,
-        contact_phone: storeConfigForm.contact_phone.trim(),
+        ...cleanStoreConfig,
+        contact_phone: cleanStoreConfig.contact_phone.trim(),
       });
       notify('Store contact & ordering schedule saved.');
       await fetchDashboard();
@@ -1304,7 +1304,9 @@ export function AdminPage() {
             </form>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(dashboard?.categories || []).map((cat) => (
+              {(dashboard?.categories || [])
+                .filter((cat) => cat.id !== 'extras')
+                .map((cat) => (
                 <div
                   key={cat.id}
                   className="rounded-2xl border border-midnight/10 bg-white p-4 shadow-sm space-y-3"
@@ -1968,8 +1970,8 @@ export function AdminPage() {
                   </div>
                 </div>
 
-                {/* 2. Ordering Start Time, 3. Advance-Order Deadline, 4. Delivery Window */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                {/* 2. Ordering Start Time, Ordering End Time, 3. Delivery Window */}
+                <div className="grid gap-4 sm:grid-cols-3 text-xs">
                   <label className="space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4">
                     <span className="font-semibold uppercase tracking-wider text-midnight/80">
                       2. Ordering Start Time
@@ -1987,25 +1989,7 @@ export function AdminPage() {
 
                   <label className="space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4">
                     <span className="font-semibold uppercase tracking-wider text-midnight/80">
-                      3. Advance-Order Deadline
-                    </span>
-                    <input
-                      type="time"
-                      required
-                      value={storeConfigForm.advance_order_deadline}
-                      onChange={(e) =>
-                        setStoreConfigForm({
-                          ...storeConfigForm,
-                          advance_order_deadline: e.target.value,
-                        })
-                      }
-                      className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2 font-mono text-sm text-midnight"
-                    />
-                  </label>
-
-                  <label className="space-y-1.5 rounded-xl border border-midnight/10 bg-ivory/40 p-4">
-                    <span className="font-semibold uppercase tracking-wider text-midnight/80">
-                      Ordering Close Time
+                      3. Ordering End Time
                     </span>
                     <input
                       type="time"

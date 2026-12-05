@@ -5,7 +5,7 @@ import { BrandLogo } from '../ui/BrandLogo';
 export function Footer({ schedule }) {
   const contactPhone = schedule?.contactPhone || '7032593577';
   const startLabel = schedule?.startLabel || '4:00 PM';
-  const deadlineLabel = schedule?.deadlineLabel || '3:30 PM';
+  const closeLabel = schedule?.closeLabel || '10:30 PM';
   const deliveryWindow = schedule?.deliveryWindow || '5:00 PM – 6:00 PM';
 
   return (
@@ -72,12 +72,8 @@ export function Footer({ schedule }) {
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
                 <div className="space-y-1 text-xs">
                   <p>
-                    <span className="text-champagne/90 font-semibold">Ordering Starts:</span>{' '}
-                    {startLabel} IST
-                  </p>
-                  <p>
-                    <span className="text-champagne/90 font-semibold">Advance Deadline:</span>{' '}
-                    {deadlineLabel} IST
+                    <span className="text-champagne/90 font-semibold">Ordering Hours:</span>{' '}
+                    {startLabel} – {closeLabel} IST
                   </p>
                   <p>
                     <span className="text-champagne/90 font-semibold">Delivery Window:</span>{' '}

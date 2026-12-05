@@ -14,7 +14,7 @@ router.get('/', async (_req, res, next) => {
 
     if (error) throw error;
 
-    const items = (data || [])
+    const allActive = (data || [])
       .filter((item) => item.is_active !== false)
       .map((item) => ({
         id: item.id,
@@ -33,7 +33,12 @@ router.get('/', async (_req, res, next) => {
         sort_order: item.sort_order,
       }));
 
-    return res.json({ items });
+    // Standalone extras are never shown as standalone menu items to customers;
+    // they are returned separately in `extras` for pizza customization.
+    const items = allActive.filter((item) => item.category !== 'extras');
+    const extras = allActive.filter((item) => item.category === 'extras' && item.is_available);
+
+    return res.json({ items, extras });
   } catch (err) {
     return next(err);
   }

@@ -110,7 +110,9 @@ router.get('/config', async (_req, res) => {
         .order('sort_order', { ascending: true }),
     ]);
 
-    const categories = catRes.error ? [] : catRes.data || [];
+    const categories = (catRes.error ? [] : catRes.data || []).filter(
+      (c) => c.id !== 'extras'
+    );
 
     const activeAnnouncements = (annRes.error ? [] : annRes.data || []).filter((a) => {
       if (a.starts_at && a.starts_at > nowIso) return false;
