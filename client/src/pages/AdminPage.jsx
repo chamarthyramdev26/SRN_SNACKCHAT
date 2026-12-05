@@ -30,6 +30,7 @@ import { api } from '../services/api';
 import { formatINR, formatDateTimeIST } from '../utils/formatters';
 import { downloadOrderReceiptPDF } from '../utils/pdfReceipt';
 import { BrandLogo } from '../components/ui/BrandLogo';
+import { HeroSlideshow } from '../components/home/HeroSlideshow';
 
 const ADMIN_TOKEN_KEY = 'snackchat_srn_admin_token';
 
@@ -135,6 +136,21 @@ export function AdminPage() {
     show_as_popup: true,
     show_in_ticker: true,
     expires_at: '',
+  });
+
+  // Hero Slideshow (OWNER)
+  const [slideEdits, setSlideEdits] = useState({});
+  const [showSlidePreview, setShowSlidePreview] = useState(true);
+  const [newSlide, setNewSlide] = useState({
+    headline: '',
+    description: '',
+    image_url: '',
+    price_label: '',
+    cta_text: 'EXPLORE MENU',
+    target_type: 'category',
+    target_value: 'all',
+    sort_order: 1,
+    is_active: true,
   });
 
   // Owner: new admin account
@@ -1327,95 +1343,342 @@ export function AdminPage() {
           </div>
         )}
 
-        {/* E. HOMEPAGE MANAGEMENT */}
+        {/* E. HOMEPAGE — HERO SLIDESHOW MANAGEMENT */}
         {activeTab === 'homepage' && (
-          <form
-            onSubmit={handleSaveHomepage}
-            className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-4 max-w-2xl"
-          >
-            <h2 className="font-display text-2xl font-semibold text-midnight">
-              Homepage Hero & Content
-            </h2>
-            <div className="space-y-3 text-xs">
-              <label className="block space-y-1">
-                <span className="font-semibold uppercase text-midnight/70">Hero Title</span>
-                <input
-                  value={homepageForm.hero_title}
-                  onChange={(e) =>
-                    setHomepageForm({ ...homepageForm, hero_title: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="font-semibold uppercase text-midnight/70">Hero Subtitle</span>
-                <textarea
-                  rows={2}
-                  value={homepageForm.hero_subtitle}
-                  onChange={(e) =>
-                    setHomepageForm({ ...homepageForm, hero_subtitle: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm"
-                />
-              </label>
-              <div className="flex flex-wrap gap-3 items-end">
-                <label className="flex-1 space-y-1">
-                  <span className="font-semibold uppercase text-midnight/70">
-                    Main Hero Image URL
-                  </span>
-                  <input
-                    value={homepageForm.hero_image_url}
-                    onChange={(e) =>
-                      setHomepageForm({ ...homepageForm, hero_image_url: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-xs"
-                  />
-                </label>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-midnight/20 px-4 py-2.5 text-xs font-medium hover:bg-ivory">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Upload Hero Image</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) =>
-                      handleImageFileUpload(e.target.files?.[0], (url) =>
-                        setHomepageForm((h) => ({ ...h, hero_image_url: url }))
-                      )
-                    }
-                  />
-                </label>
+          <div className="space-y-6">
+            {adminInfo.role !== 'OWNER' ? (
+              <div className="rounded-2xl border border-midnight/10 bg-white p-6 text-xs text-midnight/70">
+                Hero Slideshow management is restricted to the primary OWNER account.
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1">
-                  <span className="font-semibold uppercase text-midnight/70">Primary CTA</span>
-                  <input
-                    value={homepageForm.hero_cta_text}
-                    onChange={(e) =>
-                      setHomepageForm({ ...homepageForm, hero_cta_text: e.target.value })
+            ) : (
+              <>
+                {/* Live Slideshow Preview */}
+                <div className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="font-display text-xl font-semibold text-midnight">
+                        Hero Slideshow Preview
+                      </h2>
+                      <p className="text-xs text-midnight/60">
+                        Live preview of active slides as seen on the customer homepage.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSlidePreview((p) => !p)}
+                      className="rounded-full border border-midnight/20 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-midnight hover:bg-ivory"
+                    >
+                      {showSlidePreview ? 'Hide Preview' : 'Show Preview'}
+                    </button>
+                  </div>
+                  {showSlidePreview && (
+                    <HeroSlideshow slides={dashboard?.slides || []} previewMode />
+                  )}
+                </div>
+
+                {/* Add New Slide */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setActionError('');
+                    try {
+                      await api.adminCreateSlide(token, {
+                        ...newSlide,
+                        price_label: newSlide.price_label.trim() || null,
+                        sort_order: Number(newSlide.sort_order) || 0,
+                      });
+                      setNewSlide({
+                        headline: '',
+                        description: '',
+                        image_url: '',
+                        price_label: '',
+                        cta_text: 'EXPLORE MENU',
+                        target_type: 'category',
+                        target_value: 'all',
+                        sort_order: (dashboard?.slides?.length || 0) + 1,
+                        is_active: true,
+                      });
+                      notify('Hero slide added.');
+                      await fetchDashboard();
+                    } catch (err) {
+                      setActionError(err?.message || 'Failed to add slide.');
                     }
-                    className="w-full rounded-xl border border-midnight/15 px-3 py-2"
+                  }}
+                  className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-4"
+                >
+                  <h2 className="font-display text-xl font-semibold text-midnight">
+                    Add Hero Slide
+                  </h2>
+                  <div className="grid gap-3 sm:grid-cols-3 text-xs">
+                    <input
+                      required
+                      placeholder="Headline (e.g. Crispy Chicken Popcorn)"
+                      value={newSlide.headline}
+                      onChange={(e) => setNewSlide({ ...newSlide, headline: e.target.value })}
+                      className="rounded-xl border border-midnight/15 px-3 py-2"
+                    />
+                    <input
+                      placeholder="Price / Offer Badge (optional, e.g. From ₹159)"
+                      value={newSlide.price_label}
+                      onChange={(e) => setNewSlide({ ...newSlide, price_label: e.target.value })}
+                      className="rounded-xl border border-midnight/15 px-3 py-2 font-mono"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="Slide Order"
+                      value={newSlide.sort_order}
+                      onChange={(e) => setNewSlide({ ...newSlide, sort_order: e.target.value })}
+                      className="rounded-xl border border-midnight/15 px-3 py-2 font-mono"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="Supporting description..."
+                    value={newSlide.description}
+                    onChange={(e) => setNewSlide({ ...newSlide, description: e.target.value })}
+                    className="w-full rounded-xl border border-midnight/15 px-3 py-2 text-xs"
                   />
-                </label>
-                <label className="space-y-1">
-                  <span className="font-semibold uppercase text-midnight/70">Secondary CTA</span>
-                  <input
-                    value={homepageForm.secondary_cta_text}
-                    onChange={(e) =>
-                      setHomepageForm({ ...homepageForm, secondary_cta_text: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-midnight/15 px-3 py-2"
-                  />
-                </label>
-              </div>
-            </div>
-            <button
-              type="submit"
-              className="rounded-full bg-midnight px-6 py-3 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
-            >
-              Save Homepage Settings
-            </button>
-          </form>
+                  <div className="grid gap-3 sm:grid-cols-3 text-xs">
+                    <select
+                      value={newSlide.target_type}
+                      onChange={(e) =>
+                        setNewSlide({
+                          ...newSlide,
+                          target_type: e.target.value,
+                          target_value: e.target.value === 'category' ? 'all' : '',
+                        })
+                      }
+                      className="rounded-xl border border-midnight/15 px-3 py-2"
+                    >
+                      <option value="category">Link to Category</option>
+                      <option value="product">Link to Menu Product</option>
+                      <option value="url">Custom Path / URL</option>
+                    </select>
+
+                    {newSlide.target_type === 'category' ? (
+                      <select
+                        value={newSlide.target_value}
+                        onChange={(e) =>
+                          setNewSlide({ ...newSlide, target_value: e.target.value })
+                        }
+                        className="rounded-xl border border-midnight/15 px-3 py-2"
+                      >
+                        <option value="all">All Menu</option>
+                        {(dashboard?.categories || []).map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : newSlide.target_type === 'product' ? (
+                      <select
+                        required
+                        value={newSlide.target_value}
+                        onChange={(e) => {
+                          const prod = (dashboard?.menuItems || []).find(
+                            (m) => m.id === e.target.value
+                          );
+                          setNewSlide({
+                            ...newSlide,
+                            target_value: e.target.value,
+                            image_url: newSlide.image_url || prod?.image_url || '',
+                            headline: newSlide.headline || prod?.name || '',
+                            price_label:
+                              newSlide.price_label || (prod ? `₹${prod.price}` : ''),
+                          });
+                        }}
+                        className="rounded-xl border border-midnight/15 px-3 py-2"
+                      >
+                        <option value="">Select Product...</option>
+                        {(dashboard?.menuItems || []).map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} (₹{m.price})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        required
+                        placeholder="Destination (e.g. /menu)"
+                        value={newSlide.target_value}
+                        onChange={(e) =>
+                          setNewSlide({ ...newSlide, target_value: e.target.value })
+                        }
+                        className="rounded-xl border border-midnight/15 px-3 py-2"
+                      />
+                    )}
+
+                    <input
+                      placeholder="Button Text (EXPLORE MENU)"
+                      value={newSlide.cta_text}
+                      onChange={(e) => setNewSlide({ ...newSlide, cta_text: e.target.value })}
+                      className="rounded-xl border border-midnight/15 px-3 py-2"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      required
+                      placeholder="Slide Image URL (or upload from device)"
+                      value={newSlide.image_url}
+                      onChange={(e) => setNewSlide({ ...newSlide, image_url: e.target.value })}
+                      className="flex-1 min-w-[200px] rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-midnight/20 px-4 py-2 text-xs font-medium hover:bg-ivory">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Upload Image</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleImageFileUpload(e.target.files?.[0], (url) =>
+                            setNewSlide((s) => ({ ...s, image_url: url }))
+                          )
+                        }
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-midnight px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Slide</span>
+                  </button>
+                </form>
+
+                {/* Existing Slides List */}
+                <div className="grid gap-4 md:grid-cols-2">
+                  {(dashboard?.slides || []).map((slide) => {
+                    const edit = slideEdits[slide.id] || {};
+                    return (
+                      <div
+                        key={slide.id}
+                        className="rounded-2xl border border-midnight/10 bg-white p-4 shadow-sm space-y-3"
+                      >
+                        <div className="relative h-36 overflow-hidden rounded-xl bg-midnight">
+                          <img
+                            src={edit.image_url ?? slide.image_url}
+                            alt={slide.headline}
+                            className="h-full w-full object-cover"
+                          />
+                          <div className="absolute top-2 right-2 flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await api.adminUpdateSlide(token, slide.id, {
+                                  is_active: !slide.is_active,
+                                });
+                                fetchDashboard();
+                              }}
+                              className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${
+                                slide.is_active
+                                  ? 'bg-emerald-brand text-white'
+                                  : 'bg-midnight/80 text-ivory'
+                              }`}
+                            >
+                              {slide.is_active ? 'Active' : 'Disabled'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(`Delete slide "${slide.headline}"?`)) return;
+                                await api.adminDeleteSlide(token, slide.id);
+                                fetchDashboard();
+                              }}
+                              className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-700"
+                              aria-label="Delete slide"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-2 sm:grid-cols-2 text-xs">
+                          <input
+                            value={edit.headline ?? slide.headline}
+                            onChange={(e) =>
+                              setSlideEdits((p) => ({
+                                ...p,
+                                [slide.id]: { ...p[slide.id], headline: e.target.value },
+                              }))
+                            }
+                            placeholder="Headline"
+                            className="rounded-lg border border-midnight/15 px-2.5 py-1.5 font-semibold"
+                          />
+                          <div className="flex gap-2">
+                            <input
+                              value={edit.price_label ?? slide.price_label ?? ''}
+                              onChange={(e) =>
+                                setSlideEdits((p) => ({
+                                  ...p,
+                                  [slide.id]: { ...p[slide.id], price_label: e.target.value },
+                                }))
+                              }
+                              placeholder="Price/Offer"
+                              className="flex-1 rounded-lg border border-midnight/15 px-2.5 py-1.5 font-mono"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              value={edit.sort_order ?? slide.sort_order ?? 0}
+                              onChange={(e) =>
+                                setSlideEdits((p) => ({
+                                  ...p,
+                                  [slide.id]: { ...p[slide.id], sort_order: e.target.value },
+                                }))
+                              }
+                              className="w-16 rounded-lg border border-midnight/15 px-2 py-1.5 font-mono"
+                              title="Slide order"
+                            />
+                          </div>
+                        </div>
+
+                        <textarea
+                          rows={2}
+                          value={edit.description ?? slide.description ?? ''}
+                          onChange={(e) =>
+                            setSlideEdits((p) => ({
+                              ...p,
+                              [slide.id]: { ...p[slide.id], description: e.target.value },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-midnight/15 px-2.5 py-1.5 text-xs"
+                        />
+
+                        {slideEdits[slide.id] && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const payload = { ...slideEdits[slide.id] };
+                              if (payload.sort_order !== undefined) {
+                                payload.sort_order = Number(payload.sort_order);
+                              }
+                              if (payload.price_label !== undefined) {
+                                payload.price_label = payload.price_label.trim() || null;
+                              }
+                              await api.adminUpdateSlide(token, slide.id, payload);
+                              setSlideEdits((prev) => {
+                                const next = { ...prev };
+                                delete next[slide.id];
+                                return next;
+                              });
+                              notify('Slide updated.');
+                              fetchDashboard();
+                            }}
+                            className="w-full rounded-full bg-midnight py-2 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+                          >
+                            Save Slide Changes
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         )}
 
         {/* F. OFFERS & ANNOUNCEMENTS */}

@@ -53,6 +53,7 @@ function AppShell() {
   const [menuItems, setMenuItems] = useState(INITIAL_MENU_ITEMS);
   const [categories, setCategories] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
+  const [slides, setSlides] = useState([]);
   const [storeConfig, setStoreConfig] = useState(DEFAULT_STORE_CONFIG);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [scheduleTick, setScheduleTick] = useState(0);
@@ -99,6 +100,9 @@ function AppShell() {
               setActivePopupAnnouncement(popupCandidate);
             }
           }
+        }
+        if (Array.isArray(cfgRes.slides)) {
+          setSlides(cfgRes.slides);
         }
         if (cfgRes.storeConfig) {
           setStoreConfig(cfgRes.storeConfig);
@@ -219,6 +223,7 @@ function AppShell() {
                     menuItems={menuItems}
                     categories={categories}
                     announcements={announcements}
+                    slides={slides}
                     schedule={schedule}
                     cartItems={cartItems}
                     onAdd={addItem}
@@ -289,6 +294,7 @@ function AppShell() {
                     menuItems={menuItems}
                     categories={categories}
                     announcements={announcements}
+                    slides={slides}
                     schedule={schedule}
                     cartItems={cartItems}
                     onAdd={addItem}

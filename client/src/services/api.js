@@ -118,6 +118,27 @@ export const api = {
       body: JSON.stringify(value),
     }),
 
+  // Owner Hero Slideshow CRUD
+  adminCreateSlide: (token, payload) =>
+    request('/admin/slides', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateSlide: (token, id, updates) =>
+    request(`/admin/slides/${id}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(updates),
+    }),
+
+  adminDeleteSlide: (token, id) =>
+    request(`/admin/slides/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+
   // Admin Announcements
   adminCreateAnnouncement: (token, payload) =>
     request('/admin/announcements', {

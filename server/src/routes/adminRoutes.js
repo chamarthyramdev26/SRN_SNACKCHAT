@@ -155,7 +155,7 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
       timeZone: 'Asia/Kolkata',
     }).format(new Date());
 
-    const [ordersRes, todayRes, menuRes, catRes, annRes, settingsRes, fbRes, logsRes, accRes] =
+    const [ordersRes, todayRes, menuRes, catRes, annRes, settingsRes, fbRes, logsRes, accRes, slidesRes] =
       await Promise.all([
         hasSection(admin, 'orders') || hasSection(admin, 'dashboard')
           ? ordersQuery
@@ -165,10 +165,10 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
           .select('total_amount, payment_status, order_status')
           .eq('order_date', istToday)
           .eq('is_reset', false),
-        hasSection(admin, 'menu') || hasSection(admin, 'dashboard')
+        hasSection(admin, 'menu') || hasSection(admin, 'dashboard') || hasSection(admin, 'homepage')
           ? supabase.from('menu_items').select('*').order('sort_order', { ascending: true })
           : Promise.resolve({ data: [] }),
-        hasSection(admin, 'categories') || hasSection(admin, 'menu')
+        hasSection(admin, 'categories') || hasSection(admin, 'menu') || hasSection(admin, 'homepage')
           ? supabase.from('categories').select('*').order('sort_order', { ascending: true })
           : Promise.resolve({ data: [] }),
         hasSection(admin, 'announcements')
@@ -192,6 +192,9 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
               .from('admin_accounts')
               .select('id, username, role, permissions, is_active, created_by, created_at')
               .order('created_at', { ascending: true })
+          : Promise.resolve({ data: [] }),
+        admin.role === 'OWNER' || hasSection(admin, 'homepage')
+          ? supabase.from('hero_slides').select('*').order('sort_order', { ascending: true })
           : Promise.resolve({ data: [] }),
       ]);
 
@@ -250,6 +253,7 @@ router.get('/dashboard', requireAdminAuth, async (req, res, next) => {
       categories: catRes.data || [],
       announcements: annRes.data || [],
       homepage: settingsMap.homepage || null,
+      slides: slidesRes.error ? [] : slidesRes.data || [],
       storeConfig: schedule.config,
       schedule,
       feedback: fbRes.data || [],
@@ -615,6 +619,72 @@ router.patch('/settings/homepage', requireAdminAuth, async (req, res, next) => {
     if (error) throw error;
     await logAdminActivity(supabase, req.admin.username, 'UPDATE_HOMEPAGE', 'site_settings', 'homepage');
     return res.json({ homepage: saved.value });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Hero Slideshow CRUD (OWNER ONLY)
+const heroSlideSchema = z.object({
+  headline: z.string().trim().min(2, 'Slide headline is required').max(100),
+  description: z.string().trim().max(260).default(''),
+  image_url: z.string().trim().url('Valid slide image URL is required'),
+  price_label: z.string().trim().max(40).nullable().optional(),
+  cta_text: z.string().trim().min(1).max(40).default('EXPLORE MENU'),
+  target_type: z.enum(['category', 'product', 'url']).default('category'),
+  target_value: z.string().trim().min(1).max(200).default('all'),
+  sort_order: z.number().int().min(0).max(999).default(0),
+  is_active: z.boolean().default(true),
+});
+
+router.post('/slides', requireAdminAuth, requireOwner, async (req, res, next) => {
+  try {
+    const parsed = heroSlideSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid slide data.' });
+    }
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('hero_slides')
+      .insert(parsed.data)
+      .select()
+      .single();
+    if (error) throw error;
+    await logAdminActivity(supabase, req.admin.username, 'CREATE_HERO_SLIDE', 'hero_slide', data.id);
+    return res.status(201).json({ slide: data });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/slides/:id', requireAdminAuth, requireOwner, async (req, res, next) => {
+  try {
+    const parsed = heroSlideSchema.partial().safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid slide update.' });
+    }
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('hero_slides')
+      .update({ ...parsed.data, updated_at: new Date().toISOString() })
+      .eq('id', req.params.id)
+      .select()
+      .single();
+    if (error || !data) return res.status(404).json({ error: 'Slide not found.' });
+    await logAdminActivity(supabase, req.admin.username, 'UPDATE_HERO_SLIDE', 'hero_slide', data.id);
+    return res.json({ slide: data });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/slides/:id', requireAdminAuth, requireOwner, async (req, res, next) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { error } = await supabase.from('hero_slides').delete().eq('id', req.params.id);
+    if (error) throw error;
+    await logAdminActivity(supabase, req.admin.username, 'DELETE_HERO_SLIDE', 'hero_slide', req.params.id);
+    return res.json({ deleted: true });
   } catch (err) {
     return next(err);
   }

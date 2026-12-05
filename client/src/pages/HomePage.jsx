@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
-  MapPin,
   Clock,
   Phone,
   Truck,
@@ -10,9 +9,9 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
+import { HeroSlideshow } from '../components/home/HeroSlideshow';
 import { ProductCard } from '../components/menu/ProductCard';
 import { MenuSection } from '../components/menu/MenuSection';
-import { BrandEmblem } from '../components/ui/BrandLogo';
 
 const DEFAULT_TICKER_ITEMS = [
   'BITE INTO THE VIBE.',
@@ -56,6 +55,7 @@ export function HomePage({
   menuItems = [],
   categories = [],
   announcements = [],
+  slides = [],
   schedule = {},
   cartItems = [],
   onAdd,
@@ -81,103 +81,102 @@ export function HomePage({
 
   return (
     <div className="bg-editorial-canvas overflow-hidden">
-      {/* 1. STOREFRONT HEADER & LIVE ORDERING SCHEDULE BAR */}
-      <section className="border-b border-midnight/10 bg-white/80 pt-24 pb-8 backdrop-blur-md sm:pt-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4">
-              <BrandEmblem className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" />
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-display text-2xl font-semibold text-midnight sm:text-4xl">
-                    SNACKCHAT <span className="font-mono text-lg text-emerald-brand sm:text-2xl">~SRN</span>
-                  </h1>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider ${
-                      orderingOpen
-                        ? 'bg-emerald-brand text-white'
-                        : 'bg-champagne/60 text-midnight'
-                    }`}
-                  >
-                    {orderingOpen ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    ) : (
-                      <AlertCircle className="h-3.5 w-3.5" />
-                    )}
-                    {orderingOpen ? 'ORDERING OPEN' : 'ORDERING CLOSED'}
-                  </span>
-                </div>
-                <p className="mt-1 font-mono text-xs uppercase tracking-[0.22em] text-midnight/65">
-                  BITE INTO THE VIBE. • VIT-AP Main Gate
-                </p>
-              </div>
-            </div>
+      {/* 2. LARGE PREMIUM FOOD SLIDESHOW (immediately after Navbar) */}
+      <HeroSlideshow slides={slides} />
 
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <a
-                href={`tel:${contactPhone}`}
-                className="inline-flex items-center gap-2 rounded-full border border-midnight/15 bg-ivory px-4 py-2 font-mono font-semibold text-midnight transition hover:border-emerald-brand hover:text-emerald-brand"
+      {/* 3. EXPLORE MENU — FOOD CATEGORY CARDS */}
+      <section className="mx-auto max-w-7xl px-4 pt-12 pb-6 sm:px-6 lg:px-8">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.25em] text-emerald-brand">
+              Explore Menu
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-semibold text-midnight sm:text-3xl">
+              Browse by Category
+            </h2>
+          </div>
+          <Link
+            to="/menu"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-brand hover:text-midnight"
+          >
+            All Categories <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="mt-6 grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+          {displayCategories.map((cat, idx) => (
+            <motion.div
+              key={cat.id}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.35, delay: idx * 0.04 }}
+            >
+              <Link
+                to={`/menu?category=${cat.id}`}
+                className="group relative block aspect-[16/10] overflow-hidden rounded-2xl border border-midnight/15 bg-midnight shadow-sm transition hover:-translate-y-1 hover:shadow-editorial"
               >
-                <Phone className="h-3.5 w-3.5 text-emerald-brand" />
-                <span>Support: {contactPhone}</span>
-              </a>
-              <span className="inline-flex items-center gap-2 rounded-full border border-midnight/15 bg-ivory px-4 py-2 font-medium text-midnight">
-                <MapPin className="h-3.5 w-3.5 text-emerald-brand" />
-                <span>VIT-AP Main Gate</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Live Schedule Strip */}
-          <div className="grid gap-3 rounded-2xl border border-midnight/12 bg-midnight p-4 text-ivory sm:grid-cols-3">
-            <div className="flex items-start gap-2.5">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
-              <div className="text-xs">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
-                  Ordering Status
-                </p>
-                <p className="mt-0.5 font-medium text-ivory">{schedule.statusBanner}</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
-              <div className="text-xs">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
-                  Advance-Order Deadline
-                </p>
-                <p className="mt-0.5 font-medium text-ivory">
-                  {schedule.deadlineMessage ||
-                    `Place your order before ${schedule.deadlineLabel || '3:30 PM'} IST.`}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <Truck className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
-              <div className="text-xs">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
-                  Today&apos;s Delivery Window
-                </p>
-                <p className="mt-0.5 font-medium text-ivory">
-                  Orders placed today will be delivered between{' '}
-                  <span className="font-mono text-champagne">
-                    {schedule.deliveryStartLabel || '5:00 PM'}
-                  </span>{' '}
-                  and{' '}
-                  <span className="font-mono text-champagne">
-                    {schedule.deliveryEndLabel || '6:00 PM'}
-                  </span>
-                  .
-                </p>
-              </div>
-            </div>
-          </div>
+                {cat.image_url && (
+                  <img
+                    src={cat.image_url}
+                    alt={cat.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-midnight/90 via-midnight/35 to-transparent" />
+                <div className="absolute bottom-3 left-3.5 right-3.5 text-ivory">
+                  <h3 className="font-display text-base font-semibold sm:text-lg">{cat.name}</h3>
+                  {cat.subtitle && (
+                    <p className="text-[11px] text-champagne/90 line-clamp-1">{cat.subtitle}</p>
+                  )}
+                </div>
+              </Link>
+            </motion.div>
+          ))}
         </div>
       </section>
 
-      {/* 2. SCROLLING ANNOUNCEMENT TICKER */}
-      <div className="border-b border-champagne/25 bg-midnight py-3 text-champagne overflow-hidden">
+      {/* 4. POPULAR & FEATURED PRODUCTS */}
+      {featuredItems.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-[0.25em] text-emerald-brand">
+                Popular &amp; Featured
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-semibold text-midnight sm:text-3xl">
+                Featured Dishes
+              </h2>
+            </div>
+            <Link
+              to="/menu"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-brand hover:text-midnight"
+            >
+              Full Menu <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {featuredItems.map((item, idx) => (
+              <ProductCard
+                key={item.id}
+                item={item}
+                index={idx}
+                quantity={quantityMap[item.id] || 0}
+                orderingOpen={orderingOpen}
+                onAdd={onAdd}
+                onIncrement={onIncrement}
+                onDecrement={onDecrement}
+                onSelect={onSelectProduct}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 5. SPECIAL OFFERS & ANNOUNCEMENTS */}
+      <div className="border-y border-champagne/25 bg-midnight py-3 text-champagne overflow-hidden">
         <div className="flex w-max animate-[marquee_30s_linear_infinite] gap-10 whitespace-nowrap">
           {[...tickerList, ...tickerList].map((text, idx) => (
             <span
@@ -191,9 +190,8 @@ export function HomePage({
         </div>
       </div>
 
-      {/* 3. OFFERS & PROMOTIONS */}
       {offerBanners.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
+        <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
           <div className="grid gap-6 md:grid-cols-2">
             {offerBanners.slice(0, 2).map((offer) => (
               <div
@@ -248,95 +246,69 @@ export function HomePage({
         </section>
       )}
 
-      {/* 4. POPULAR CATEGORIES */}
-      <section className="mx-auto max-w-7xl px-4 pt-12 pb-6 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between gap-4">
+      {/* 6. COMPACT ORDERING SCHEDULE + FULL MENU / ORDER NOW */}
+      <section className="bg-white/60 py-14 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
+          {/* Compact Ordering Info Bar */}
+          <div className="grid gap-3 rounded-2xl border border-midnight/12 bg-midnight p-4 text-ivory sm:grid-cols-4">
+            <div className="flex items-start gap-2.5">
+              {orderingOpen ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
+              )}
+              <div className="text-xs">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
+                  {orderingOpen ? 'ORDERING OPEN' : 'ORDERING CLOSED'}
+                </p>
+                <p className="mt-0.5 font-medium text-ivory">{schedule.statusBanner}</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
+              <div className="text-xs">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
+                  Advance Deadline
+                </p>
+                <p className="mt-0.5 font-medium text-ivory">
+                  {schedule.deadlineMessage ||
+                    `Place your order before ${schedule.deadlineLabel || '3:30 PM'} IST.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <Truck className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
+              <div className="text-xs">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
+                  Delivery Window
+                </p>
+                <p className="mt-0.5 font-mono font-semibold text-champagne">
+                  {schedule.deliveryWindow || '5:00 PM – 6:00 PM'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <Phone className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
+              <div className="text-xs">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-champagne">
+                  VIT-AP Main Gate
+                </p>
+                <a
+                  href={`tel:${contactPhone}`}
+                  className="mt-0.5 block font-mono font-semibold text-ivory hover:text-champagne"
+                >
+                  Support: {contactPhone}
+                </a>
+              </div>
+            </div>
+          </div>
+
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.25em] text-emerald-brand">
-              Food Categories
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-midnight sm:text-3xl">
-              Browse by Category
-            </h2>
-          </div>
-          <Link
-            to="/menu"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-brand hover:text-midnight"
-          >
-            Full Menu Page <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-
-        <div className="mt-6 grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-          {displayCategories.map((cat, idx) => (
-            <motion.div
-              key={cat.id}
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.35, delay: idx * 0.04 }}
-            >
-              <Link
-                to={`/menu?category=${cat.id}`}
-                className="group relative block aspect-[16/10] overflow-hidden rounded-2xl border border-midnight/15 bg-midnight shadow-sm transition hover:-translate-y-1 hover:shadow-editorial"
-              >
-                {cat.image_url && (
-                  <img
-                    src={cat.image_url}
-                    alt={cat.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-midnight/90 via-midnight/35 to-transparent" />
-                <div className="absolute bottom-3 left-3.5 right-3.5 text-ivory">
-                  <h3 className="font-display text-base font-semibold sm:text-lg">{cat.name}</h3>
-                  {cat.subtitle && (
-                    <p className="text-[11px] text-champagne/90 line-clamp-1">{cat.subtitle}</p>
-                  )}
-                </div>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. FEATURED DISHES */}
-      {featuredItems.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6">
-            <p className="font-mono text-xs uppercase tracking-[0.25em] text-emerald-brand">
-              Chef&apos;s Selection
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-midnight sm:text-3xl">
-              Featured Dishes
-            </h2>
-          </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredItems.map((item, idx) => (
-              <ProductCard
-                key={item.id}
-                item={item}
-                index={idx}
-                quantity={quantityMap[item.id] || 0}
-                orderingOpen={orderingOpen}
-                onAdd={onAdd}
-                onIncrement={onIncrement}
-                onDecrement={onDecrement}
-                onSelect={onSelectProduct}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 6. COMPLETE INTERACTIVE MENU RIGHT ON HOMEPAGE */}
-      <section className="border-t border-midnight/10 bg-white/60 py-14 backdrop-blur-sm">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-8">
-            <p className="font-mono text-xs uppercase tracking-[0.25em] text-emerald-brand">
-              Order Fresh
+              Order Now
             </p>
             <h2 className="mt-1 font-display text-3xl font-semibold text-midnight sm:text-4xl">
               Complete Menu
