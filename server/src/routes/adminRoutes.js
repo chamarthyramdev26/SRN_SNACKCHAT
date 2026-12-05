@@ -475,11 +475,17 @@ const homepageSettingsSchema = z
     secondary_cta_text: z.string().trim().min(1).max(60).optional(),
     collection_location: z.string().trim().min(1).max(120).optional(),
     estimated_collection_note: z.string().trim().max(200).optional(),
+    order_opens: z.string().trim().max(100).optional(),
+    order_before: z.string().trim().max(100).optional(),
+    orders_delivery_at: z.string().trim().max(160).optional(),
   })
   .strict();
 
-router.patch('/settings/homepage', requireAdminAuth, requirePermission('homepage'), async (req, res, next) => {
+router.patch('/settings/homepage', requireAdminAuth, async (req, res, next) => {
   try {
+    if (!hasSection(req.admin, 'homepage') && !hasSection(req.admin, 'settings')) {
+      return res.status(403).json({ error: 'Access denied. Homepage or Settings permission required.' });
+    }
     const parsed = homepageSettingsSchema.safeParse(req.body || {});
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid homepage settings.' });

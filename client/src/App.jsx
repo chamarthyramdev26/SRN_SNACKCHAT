@@ -292,7 +292,7 @@ function AppShell() {
         </AnimatePresence>
       </main>
 
-      {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <Footer homepage={homepage} />}
 
       {/* Floating Bottom Cart Bar (All Viewports, navigates to /cart) */}
       <AnimatePresence>

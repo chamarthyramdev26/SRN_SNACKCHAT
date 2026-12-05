@@ -2,7 +2,12 @@ import { Link } from 'react-router-dom';
 import { MapPin, Clock, Phone, ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo';
 
-export function Footer() {
+export function Footer({ homepage = {} }) {
+  const orderOpens = homepage.order_opens || '11:00 AM IST';
+  const orderBefore = homepage.order_before || '10:30 PM IST';
+  const ordersDeliveryAt =
+    homepage.orders_delivery_at || '11:00 AM – 11:00 PM IST at VIT-AP Main Gate';
+
   return (
     <footer className="border-t border-champagne/20 bg-midnight text-ivory">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
@@ -63,13 +68,26 @@ export function Footer() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
                 <span>VIT-AP Main Gate, Inavolu, Amaravati, Andhra Pradesh</span>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Clock className="h-4 w-4 shrink-0 text-champagne" />
-                <span>Daily: 11:00 AM – 11:00 PM IST</span>
+              <div className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-champagne" />
+                <div className="space-y-1 text-xs">
+                  <p>
+                    <span className="text-champagne/90 font-semibold">Order Opens:</span>{' '}
+                    {orderOpens}
+                  </p>
+                  <p>
+                    <span className="text-champagne/90 font-semibold">Order Before:</span>{' '}
+                    {orderBefore}
+                  </p>
+                  <p>
+                    <span className="text-champagne/90 font-semibold">Orders Delivery At:</span>{' '}
+                    {ordersDeliveryAt}
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-champagne" />
-                <span>Pay at Collection • UPI or Cash</span>
+                <span>Pay at Collection • No advance payment</span>
               </div>
             </div>
           </div>

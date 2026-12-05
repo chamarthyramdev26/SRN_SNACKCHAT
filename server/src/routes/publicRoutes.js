@@ -13,6 +13,9 @@ const DEFAULT_HOMEPAGE = {
   secondary_cta_text: 'Explore Menu',
   collection_location: 'VIT-AP Main Gate',
   estimated_collection_note: '',
+  order_opens: '11:00 AM IST',
+  order_before: '10:30 PM IST',
+  orders_delivery_at: '11:00 AM – 11:00 PM IST at VIT-AP Main Gate',
 };
 
 router.get('/config', async (_req, res) => {

@@ -24,6 +24,7 @@ import {
   Trash2,
   Upload,
   Users,
+  Clock,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { formatINR, formatDateTimeIST } from '../utils/formatters';
@@ -98,7 +99,7 @@ export function AdminPage() {
     is_active: true,
   });
 
-  // Homepage form
+  // Homepage & Timings form
   const [homepageForm, setHomepageForm] = useState({
     hero_title: '',
     hero_subtitle: '',
@@ -107,6 +108,9 @@ export function AdminPage() {
     secondary_cta_text: '',
     collection_location: 'VIT-AP Main Gate',
     estimated_collection_note: '',
+    order_opens: '11:00 AM IST',
+    order_before: '10:30 PM IST',
+    orders_delivery_at: '11:00 AM – 11:00 PM IST at VIT-AP Main Gate',
   });
 
   // Announcement form
@@ -1505,6 +1509,72 @@ export function AdminPage() {
         {/* H. SETTINGS & OWNER ADMIN MANAGEMENT */}
         {activeTab === 'settings' && (
           <div className="space-y-6">
+            {/* Manual 3-Timing Editor */}
+            <form
+              onSubmit={handleSaveHomepage}
+              className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-emerald-brand" />
+                <h2 className="font-display text-2xl font-semibold text-midnight">
+                  Ordering & Collection Timings
+                </h2>
+              </div>
+              <p className="text-xs text-midnight/65">
+                Manually set the 3 customer-facing timings displayed on the website.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-3 text-xs">
+                <label className="space-y-1.5">
+                  <span className="font-semibold uppercase tracking-wider text-midnight/75">
+                    Order Opens
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="e.g. 11:00 AM IST"
+                    value={homepageForm.order_opens || ''}
+                    onChange={(e) =>
+                      setHomepageForm({ ...homepageForm, order_opens: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight"
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="font-semibold uppercase tracking-wider text-midnight/75">
+                    Order Before
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="e.g. 10:30 PM IST"
+                    value={homepageForm.order_before || ''}
+                    onChange={(e) =>
+                      setHomepageForm({ ...homepageForm, order_before: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight"
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="font-semibold uppercase tracking-wider text-midnight/75">
+                    Orders Delivery At
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="e.g. 11:00 AM – 11:00 PM IST at VIT-AP Main Gate"
+                    value={homepageForm.orders_delivery_at || ''}
+                    onChange={(e) =>
+                      setHomepageForm({ ...homepageForm, orders_delivery_at: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight"
+                  />
+                </label>
+              </div>
+              <button
+                type="submit"
+                className="rounded-full bg-midnight px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+              >
+                Save Timings
+              </button>
+            </form>
+
             {adminInfo.role === 'OWNER' && (
               <div className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-5">
                 <div className="flex items-center gap-2">

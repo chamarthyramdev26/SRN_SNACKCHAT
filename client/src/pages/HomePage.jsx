@@ -444,11 +444,20 @@ export function HomePage({
               <div className="rounded-2xl border border-midnight/10 bg-white/90 p-4">
                 <Clock className="h-5 w-5 text-emerald-brand" />
                 <h3 className="mt-2 font-display text-base font-semibold text-midnight">
-                  Pay at Collection
+                  Ordering & Collection Timings
                 </h3>
-                <p className="mt-1 text-xs text-midnight/65">
-                  Zero advance payment. Settle when you collect your order.
-                </p>
+                <div className="mt-1.5 space-y-1 text-xs text-midnight/75">
+                  <p>
+                    <strong>Order Opens:</strong> {homepage.order_opens || '11:00 AM IST'}
+                  </p>
+                  <p>
+                    <strong>Order Before:</strong> {homepage.order_before || '10:30 PM IST'}
+                  </p>
+                  <p>
+                    <strong>Orders Delivery At:</strong>{' '}
+                    {homepage.orders_delivery_at || '11:00 AM – 11:00 PM IST at VIT-AP Main Gate'}
+                  </p>
+                </div>
               </div>
             </div>
           </motion.div>
