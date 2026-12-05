@@ -1,0 +1,1528 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ShieldCheck,
+  LogOut,
+  Search,
+  RefreshCw,
+  CheckCircle2,
+  Download,
+  Star,
+  ClipboardList,
+  Utensils,
+  MessageSquare,
+  Activity,
+  Loader2,
+  AlertCircle,
+  ArrowLeft,
+  LayoutDashboard,
+  Layers,
+  Image as ImageIcon,
+  Megaphone,
+  Settings,
+  Plus,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react';
+import { api } from '../services/api';
+import { formatINR, formatDateTimeIST } from '../utils/formatters';
+import { downloadOrderReceiptPDF } from '../utils/pdfReceipt';
+import { BrandLogo } from '../components/ui/BrandLogo';
+
+const ADMIN_TOKEN_KEY = 'snackchat_srn_admin_token';
+
+const PERMISSION_KEYS = [
+  'dashboard',
+  'orders',
+  'menu',
+  'categories',
+  'homepage',
+  'announcements',
+  'feedback',
+  'settings',
+];
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+export function AdminPage() {
+  const [token, setToken] = useState(() => sessionStorage.getItem(ADMIN_TOKEN_KEY) || '');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
+
+  // Order filters
+  const [searchQ, setSearchQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
+  const [savingId, setSavingId] = useState('');
+
+  // Menu inline edits & new product form
+  const [menuEdits, setMenuEdits] = useState({});
+  const [newProduct, setNewProduct] = useState({
+    id: '',
+    name: '',
+    category: 'pizza-studio',
+    price: 159,
+    dietary: 'veg',
+    description: '',
+    image_url: '',
+    prep_time_minutes: 10,
+    featured: false,
+  });
+
+  // Category form
+  const [newCategory, setNewCategory] = useState({
+    id: '',
+    name: '',
+    subtitle: '',
+    description: '',
+    image_url: '',
+    sort_order: 8,
+    is_active: true,
+  });
+
+  // Homepage form
+  const [homepageForm, setHomepageForm] = useState({
+    hero_title: '',
+    hero_subtitle: '',
+    hero_image_url: '',
+    hero_cta_text: '',
+    secondary_cta_text: '',
+    collection_location: 'VIT-AP Main Gate',
+    estimated_collection_note: '',
+  });
+
+  // Announcement form
+  const [newAnnouncement, setNewAnnouncement] = useState({
+    title: '',
+    description: '',
+    offer_details: '',
+    image_url: '',
+    cta_text: 'Explore Offer',
+    linked_product_id: '',
+    show_as_popup: true,
+    show_in_ticker: true,
+    expires_at: '',
+  });
+
+  // Owner: new admin account
+  const [newAdmin, setNewAdmin] = useState({
+    username: '',
+    password: '',
+    permissions: {
+      dashboard: true,
+      orders: true,
+      menu: false,
+      categories: false,
+      homepage: false,
+      announcements: false,
+      feedback: true,
+      settings: false,
+    },
+  });
+
+  const notify = (msg) => {
+    setActionSuccess(msg);
+    setTimeout(() => setActionSuccess(''), 3500);
+  };
+
+  const fetchDashboard = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setActionError('');
+    try {
+      const params = {};
+      if (searchQ.trim()) params.q = searchQ.trim();
+      if (statusFilter) params.paymentStatus = statusFilter;
+      if (orderStatusFilter) params.orderStatus = orderStatusFilter;
+      if (dateFilter) params.date = dateFilter;
+
+      const data = await api.adminGetDashboard(token, params);
+      setDashboard(data);
+      if (data.homepage) {
+        setHomepageForm((prev) => ({ ...prev, ...data.homepage }));
+      }
+    } catch (err) {
+      if (err?.status === 401) {
+        sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+        setToken('');
+      } else {
+        setActionError(err?.message || 'Failed to load dashboard.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [token, searchQ, statusFilter, orderStatusFilter, dateFilter]);
+
+  useEffect(() => {
+    if (token) fetchDashboard();
+  }, [token, fetchDashboard]);
+
+  const adminInfo = dashboard?.admin || { role: 'ADMIN', permissions: {} };
+  const canAccess = (section) =>
+    adminInfo.role === 'OWNER' || Boolean(adminInfo.permissions?.[section]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginLoading(true);
+    try {
+      const res = await api.adminLogin(username.trim(), password);
+      sessionStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+      setToken(res.token);
+      setPassword('');
+    } catch (err) {
+      setLoginError(err?.message || 'Invalid credentials.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    setToken('');
+    setDashboard(null);
+  };
+
+  const handleImageFileUpload = async (file, onUrl) => {
+    if (!file) return;
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const res = await api.adminUploadImage(token, { fileName: file.name, dataUrl });
+      onUrl(res.url);
+      notify('Image uploaded successfully.');
+    } catch (err) {
+      setActionError(err?.message || 'Image upload failed.');
+    }
+  };
+
+  const handleMarkPaid = async (order) => {
+    const confirmed = window.confirm(
+      `Confirm payment collection of ${formatINR(order.total_amount)} for Order ${order.order_code}?`
+    );
+    if (!confirmed) return;
+    setSavingId(order.id);
+    try {
+      await api.adminMarkPaid(token, order.id);
+      notify(`Order ${order.order_code} marked PAID.`);
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Could not mark paid.');
+    } finally {
+      setSavingId('');
+    }
+  };
+
+  const handleOrderStatusChange = async (order, newStatus) => {
+    setSavingId(order.id);
+    try {
+      await api.adminUpdateOrderStatus(token, order.id, newStatus);
+      notify(`Order ${order.order_code} status → ${newStatus}`);
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to update order status.');
+    } finally {
+      setSavingId('');
+    }
+  };
+
+  const handleSaveMenuItem = async (item) => {
+    const edits = menuEdits[item.id];
+    if (!edits) return;
+    setSavingId(item.id);
+    try {
+      const payload = {};
+      if (edits.price !== undefined) payload.price = Number(edits.price);
+      if (edits.prep_time_minutes !== undefined)
+        payload.prep_time_minutes = Number(edits.prep_time_minutes);
+      if (edits.description !== undefined) payload.description = edits.description;
+      if (edits.image_url !== undefined) payload.image_url = edits.image_url;
+      await api.adminUpdateMenuItem(token, item.id, payload);
+      setMenuEdits((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      notify(`Updated ${item.name}.`);
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to update product.');
+    } finally {
+      setSavingId('');
+    }
+  };
+
+  const handleToggleMenuField = async (item, field) => {
+    setSavingId(item.id);
+    try {
+      await api.adminUpdateMenuItem(token, item.id, { [field]: !item[field] });
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to update product.');
+    } finally {
+      setSavingId('');
+    }
+  };
+
+  const handleCreateProduct = async (e) => {
+    e.preventDefault();
+    try {
+      await api.adminCreateMenuItem(token, {
+        ...newProduct,
+        price: Number(newProduct.price),
+        prep_time_minutes: Number(newProduct.prep_time_minutes),
+      });
+      setNewProduct({
+        id: '',
+        name: '',
+        category: 'pizza-studio',
+        price: 159,
+        dietary: 'veg',
+        description: '',
+        image_url: '',
+        prep_time_minutes: 10,
+        featured: false,
+      });
+      notify('New menu product added.');
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to create product.');
+    }
+  };
+
+  const handleUpsertCategory = async (catPayload) => {
+    try {
+      await api.adminUpsertCategory(token, catPayload);
+      notify(`Category "${catPayload.name}" saved.`);
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to save category.');
+    }
+  };
+
+  const handleSaveHomepage = async (e) => {
+    e.preventDefault();
+    try {
+      await api.adminUpdateHomepage(token, homepageForm);
+      notify('Homepage settings saved.');
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to save homepage settings.');
+    }
+  };
+
+  const handleCreateAnnouncement = async (e) => {
+    e.preventDefault();
+    try {
+      await api.adminCreateAnnouncement(token, {
+        ...newAnnouncement,
+        linked_product_id: newAnnouncement.linked_product_id || null,
+        expires_at: newAnnouncement.expires_at
+          ? new Date(newAnnouncement.expires_at).toISOString()
+          : null,
+      });
+      setNewAnnouncement({
+        title: '',
+        description: '',
+        offer_details: '',
+        image_url: '',
+        cta_text: 'Explore Offer',
+        linked_product_id: '',
+        show_as_popup: true,
+        show_in_ticker: true,
+        expires_at: '',
+      });
+      notify('Announcement published.');
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to publish announcement.');
+    }
+  };
+
+  const handleCreateAdminAccount = async (e) => {
+    e.preventDefault();
+    try {
+      await api.adminCreateAccount(token, newAdmin);
+      setNewAdmin({
+        username: '',
+        password: '',
+        permissions: {
+          dashboard: true,
+          orders: true,
+          menu: false,
+          categories: false,
+          homepage: false,
+          announcements: false,
+          feedback: true,
+          settings: false,
+        },
+      });
+      notify('Admin account created.');
+      await fetchDashboard();
+    } catch (err) {
+      setActionError(err?.message || 'Failed to create admin account.');
+    }
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      const backup = await api.adminCreateBackup(token);
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `snackchat-srn-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      notify('Backup exported.');
+    } catch (err) {
+      setActionError(err?.message || 'Backup export failed.');
+    }
+  };
+
+  if (!token) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-midnight px-4 py-12 text-ivory">
+        <div className="mb-8">
+          <BrandLogo variant="light" size="md" />
+        </div>
+        <div className="w-full max-w-md rounded-3xl border border-champagne/25 bg-white/5 p-8 backdrop-blur-md shadow-editorial-lg">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-champagne">
+            <ShieldCheck className="h-4 w-4" />
+            <span>Authorized Staff Only</span>
+          </div>
+          <h1 className="mt-2 font-display text-3xl font-semibold">Admin Portal</h1>
+          <p className="mt-1 text-xs text-ivory/70">
+            Sign in with your Owner or Admin credentials.
+          </p>
+
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-champagne/90">
+                Username
+              </label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full rounded-xl border border-champagne/25 bg-midnight/60 px-4 py-3 text-sm text-ivory placeholder:text-ivory/35 focus:border-champagne focus:outline-none"
+                placeholder="Enter username"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-champagne/90">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-champagne/25 bg-midnight/60 px-4 py-3 text-sm text-ivory placeholder:text-ivory/35 focus:border-champagne focus:outline-none"
+                placeholder="Enter password"
+              />
+            </div>
+
+            {loginError && (
+              <div className="flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-500/15 px-3 py-2 text-xs text-red-200">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-champagne py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-midnight transition hover:bg-white disabled:opacity-60"
+            >
+              {loginLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Sign In'}
+            </button>
+          </form>
+
+          <div className="mt-6 text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs text-champagne/75 hover:text-champagne"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Storefront
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const stats = dashboard?.stats || {};
+  const tabs = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, perm: 'dashboard' },
+    { id: 'orders', label: 'Orders', icon: ClipboardList, perm: 'orders' },
+    { id: 'menu', label: 'Menu & Prep', icon: Utensils, perm: 'menu' },
+    { id: 'categories', label: 'Categories', icon: Layers, perm: 'categories' },
+    { id: 'homepage', label: 'Homepage', icon: ImageIcon, perm: 'homepage' },
+    { id: 'announcements', label: 'Offers & Alerts', icon: Megaphone, perm: 'announcements' },
+    { id: 'feedback', label: 'Feedback', icon: MessageSquare, perm: 'feedback' },
+    { id: 'settings', label: 'Settings & Access', icon: Settings, perm: 'settings' },
+  ].filter((t) => canAccess(t.perm));
+
+  useEffect(() => {
+    if (dashboard && tabs.length > 0 && !tabs.some((t) => t.id === activeTab)) {
+      setActiveTab(tabs[0].id);
+    }
+  }, [dashboard, tabs, activeTab]);
+
+  const feedbackList = dashboard?.feedback || [];
+  const avgRating =
+    feedbackList.length > 0
+      ? (feedbackList.reduce((s, f) => s + (f.rating || 0), 0) / feedbackList.length).toFixed(1)
+      : '—';
+
+  return (
+    <div className="min-h-screen bg-editorial-canvas text-deep-text">
+      {/* Top Bar */}
+      <header className="border-b border-champagne/25 bg-midnight text-ivory">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-4">
+            <BrandLogo variant="light" size="sm" />
+            <span className="rounded-full border border-champagne/35 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-champagne">
+              {adminInfo.username} • {adminInfo.role}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {adminInfo.role === 'OWNER' && (
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="inline-flex items-center gap-1.5 rounded-full border border-champagne/30 px-3.5 py-2 text-xs font-medium text-champagne transition hover:bg-champagne hover:text-midnight"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Backup JSON</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={fetchDashboard}
+              className="inline-flex items-center gap-1.5 rounded-full border border-champagne/30 px-3.5 py-2 text-xs font-medium text-champagne transition hover:bg-champagne hover:text-midnight"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-full bg-champagne px-3.5 py-2 text-xs font-semibold text-midnight transition hover:bg-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+        {actionError && (
+          <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+        )}
+        {actionSuccess && (
+          <div className="flex items-center gap-2 rounded-2xl border border-emerald-brand/30 bg-emerald-brand/10 px-4 py-3 text-xs font-medium text-midnight">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-brand" />
+            <span>{actionSuccess}</span>
+          </div>
+        )}
+
+        {/* Navigation Tabs */}
+        <div className="flex gap-2 overflow-x-auto border-b border-midnight/10 pb-3">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition ${
+                  active
+                    ? 'bg-midnight text-champagne shadow-sm'
+                    : 'bg-white/90 text-midnight/75 hover:bg-white'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* A. DASHBOARD */}
+        {activeTab === 'dashboard' && (
+          <div className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                { label: "Today's Orders (IST)", value: stats.todayOrdersCount ?? 0 },
+                { label: 'Total Order Value', value: formatINR(stats.todayTotalValue ?? 0) },
+                { label: 'Verified Paid Revenue', value: formatINR(stats.todayPaidRevenue ?? 0) },
+                { label: 'Completed Orders', value: stats.todayCompletedOrders ?? 0 },
+                { label: 'Pending Orders', value: stats.todayPendingOrders ?? 0 },
+                { label: 'Pending Payments', value: stats.todayPendingPayments ?? 0 },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm"
+                >
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-midnight/60">
+                    {stat.label}
+                  </p>
+                  <p className="mt-2 font-display text-3xl font-semibold text-midnight">
+                    {stat.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm">
+              <h2 className="font-display text-xl font-semibold text-midnight">
+                Popular Products
+              </h2>
+              {(stats.popularProducts || []).length === 0 ? (
+                <p className="mt-2 text-xs text-midnight/60">No order data yet.</p>
+              ) : (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {stats.popularProducts.map((p) => (
+                    <div
+                      key={p.name}
+                      className="flex items-center justify-between rounded-xl border border-midnight/10 bg-ivory/60 px-4 py-3 text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold text-midnight">{p.name}</p>
+                        <p className="font-mono text-xs text-midnight/60">{p.quantity} sold</p>
+                      </div>
+                      <span className="font-mono text-sm font-semibold text-emerald-brand">
+                        {formatINR(p.revenue)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* B. ORDER MANAGEMENT */}
+        {activeTab === 'orders' && (
+          <div className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="relative sm:col-span-2">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-midnight/45" />
+                <input
+                  type="text"
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  placeholder="Search Order ID (SC-...) or mobile..."
+                  className="w-full rounded-full border border-midnight/15 bg-white py-2.5 pl-11 pr-4 text-sm focus:border-emerald-brand focus:outline-none"
+                />
+              </div>
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="rounded-full border border-midnight/15 bg-white px-4 py-2.5 text-xs text-midnight"
+              />
+              <div className="flex gap-2">
+                <select
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value)}
+                  className="flex-1 rounded-full border border-midnight/15 bg-white px-3 py-2 text-xs font-semibold text-midnight"
+                >
+                  <option value="">All Order Status</option>
+                  {['PENDING', 'PLACED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'].map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    )
+                  )}
+                </select>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="flex-1 rounded-full border border-midnight/15 bg-white px-3 py-2 text-xs font-semibold text-midnight"
+                >
+                  <option value="">All Payment</option>
+                  <option value="PENDING">PENDING</option>
+                  <option value="PAID">PAID</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {(dashboard?.orders || []).map((order) => (
+                <div
+                  key={order.id}
+                  className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-base font-semibold text-midnight">
+                          {order.order_code}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                            order.payment_status === 'PAID'
+                              ? 'bg-emerald-brand text-white'
+                              : 'bg-champagne/45 text-midnight'
+                          }`}
+                        >
+                          {order.payment_status}
+                        </span>
+                        <select
+                          value={order.order_status}
+                          disabled={savingId === order.id}
+                          onChange={(e) => handleOrderStatusChange(order, e.target.value)}
+                          className="rounded-full border border-midnight/15 bg-ivory px-2.5 py-0.5 font-mono text-[11px] font-semibold text-midnight"
+                        >
+                          {['PENDING', 'PLACED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'].map(
+                            (s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </div>
+                      <p className="mt-1 text-sm font-medium text-midnight">
+                        {order.customer_name} •{' '}
+                        <span className="font-mono text-xs">{order.customer_mobile}</span>
+                      </p>
+                      <p className="text-xs text-midnight/60">
+                        {formatDateTimeIST(order.created_at)} • {order.collection_location}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono text-lg font-semibold text-midnight">
+                        {formatINR(order.total_amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadOrderReceiptPDF({
+                            ...order,
+                            order_id: order.order_code,
+                            mobile: order.customer_mobile,
+                            items: order.order_items || [],
+                          })
+                        }
+                        className="rounded-full border border-midnight/15 px-3 py-1.5 text-xs font-medium text-midnight hover:bg-ivory"
+                      >
+                        Receipt
+                      </button>
+                      {order.payment_status === 'PENDING' && (
+                        <button
+                          type="button"
+                          disabled={savingId === order.id}
+                          onClick={() => handleMarkPaid(order)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-brand px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-midnight disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>Mark PAID</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 border-t border-midnight/8 pt-3 text-xs text-midnight/80">
+                    {(order.order_items || [])
+                      .map((i) => `${i.item_name} × ${i.quantity} (${formatINR(i.line_total)})`)
+                      .join('  •  ')}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* C. MENU & PREPARATION TIME MANAGEMENT */}
+        {activeTab === 'menu' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleCreateProduct}
+              className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm space-y-4"
+            >
+              <h2 className="font-display text-xl font-semibold text-midnight">
+                Add New Menu Product
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <input
+                  required
+                  placeholder="Slug ID (e.g. peri-fries)"
+                  value={newProduct.id}
+                  onChange={(e) => setNewProduct({ ...newProduct, id: e.target.value })}
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs font-mono"
+                />
+                <input
+                  required
+                  placeholder="Product Name"
+                  value={newProduct.name}
+                  onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+                <select
+                  value={newProduct.category}
+                  onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                >
+                  {(dashboard?.categories || []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  placeholder="Price (₹)"
+                  value={newProduct.price}
+                  onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs font-mono"
+                />
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  placeholder="Prep Time (mins)"
+                  value={newProduct.prep_time_minutes}
+                  onChange={(e) =>
+                    setNewProduct({ ...newProduct, prep_time_minutes: e.target.value })
+                  }
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs font-mono"
+                />
+                <select
+                  value={newProduct.dietary}
+                  onChange={(e) => setNewProduct({ ...newProduct, dietary: e.target.value })}
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                >
+                  <option value="veg">Veg</option>
+                  <option value="non-veg">Non-Veg</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap gap-3 items-center">
+                <input
+                  required
+                  placeholder="Image URL (or upload)"
+                  value={newProduct.image_url}
+                  onChange={(e) => setNewProduct({ ...newProduct, image_url: e.target.value })}
+                  className="flex-1 min-w-[200px] rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-midnight/20 px-4 py-2 text-xs font-medium hover:bg-ivory">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Upload Image</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) =>
+                      handleImageFileUpload(e.target.files?.[0], (url) =>
+                        setNewProduct((p) => ({ ...p, image_url: url }))
+                      )
+                    }
+                  />
+                </label>
+              </div>
+              <input
+                placeholder="Description"
+                value={newProduct.description}
+                onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
+                className="w-full rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-full bg-midnight px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Product</span>
+              </button>
+            </form>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {(dashboard?.menuItems || []).map((item) => {
+                const edit = menuEdits[item.id] || {};
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between rounded-2xl border border-midnight/10 bg-white p-4 shadow-sm space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-base font-semibold text-midnight">
+                          {item.name}
+                        </h3>
+                        <p className="font-mono text-[11px] text-midnight/55">{item.category}</p>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleMenuField(item, 'featured')}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${
+                            item.featured
+                              ? 'bg-champagne text-midnight'
+                              : 'bg-midnight/5 text-midnight/50'
+                          }`}
+                        >
+                          Featured
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleMenuField(item, 'available')}
+                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase ${
+                            item.available
+                              ? 'bg-emerald-brand/15 text-emerald-brand'
+                              : 'bg-red-100 text-red-700'
+                          }`}
+                        >
+                          {item.available ? 'Available' : 'Sold Out'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <label className="space-y-1">
+                        <span className="text-[10px] uppercase text-midnight/60">Price (₹)</span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={edit.price ?? item.price}
+                          onChange={(e) =>
+                            setMenuEdits((p) => ({
+                              ...p,
+                              [item.id]: { ...p[item.id], price: e.target.value },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-midnight/15 px-2.5 py-1.5 font-mono"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[10px] uppercase text-midnight/60">
+                          Prep (mins)
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={edit.prep_time_minutes ?? item.prep_time_minutes ?? 10}
+                          onChange={(e) =>
+                            setMenuEdits((p) => ({
+                              ...p,
+                              [item.id]: { ...p[item.id], prep_time_minutes: e.target.value },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-midnight/15 px-2.5 py-1.5 font-mono"
+                        />
+                      </label>
+                    </div>
+
+                    {menuEdits[item.id] && (
+                      <button
+                        type="button"
+                        disabled={savingId === item.id}
+                        onClick={() => handleSaveMenuItem(item)}
+                        className="w-full rounded-full bg-midnight py-2 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+                      >
+                        Save Changes
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* D. CATEGORY MANAGEMENT */}
+        {activeTab === 'categories' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleUpsertCategory({
+                  ...newCategory,
+                  sort_order: Number(newCategory.sort_order),
+                });
+              }}
+              className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm space-y-3"
+            >
+              <h2 className="font-display text-xl font-semibold text-midnight">
+                Add / Update Category
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <input
+                  required
+                  placeholder="Category ID (e.g. desserts)"
+                  value={newCategory.id}
+                  onChange={(e) => setNewCategory({ ...newCategory, id: e.target.value })}
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs font-mono"
+                />
+                <input
+                  required
+                  placeholder="Category Name"
+                  value={newCategory.name}
+                  onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })}
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  placeholder="Sort Order"
+                  value={newCategory.sort_order}
+                  onChange={(e) =>
+                    setNewCategory({ ...newCategory, sort_order: e.target.value })
+                  }
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div className="flex flex-wrap gap-3 items-center">
+                <input
+                  placeholder="Image URL"
+                  value={newCategory.image_url}
+                  onChange={(e) => setNewCategory({ ...newCategory, image_url: e.target.value })}
+                  className="flex-1 min-w-[200px] rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-midnight/20 px-4 py-2 text-xs font-medium hover:bg-ivory">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Upload</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) =>
+                      handleImageFileUpload(e.target.files?.[0], (url) =>
+                        setNewCategory((c) => ({ ...c, image_url: url }))
+                      )
+                    }
+                  />
+                </label>
+              </div>
+              <button
+                type="submit"
+                className="rounded-full bg-midnight px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne"
+              >
+                Save Category
+              </button>
+            </form>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {(dashboard?.categories || []).map((cat) => (
+                <div
+                  key={cat.id}
+                  className="rounded-2xl border border-midnight/10 bg-white p-4 shadow-sm space-y-3"
+                >
+                  {cat.image_url && (
+                    <img
+                      src={cat.image_url}
+                      alt={cat.name}
+                      className="h-32 w-full rounded-xl object-cover"
+                    />
+                  )}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-display text-lg font-semibold text-midnight">
+                        {cat.name}
+                      </h3>
+                      <p className="text-xs text-midnight/60">{cat.subtitle}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleUpsertCategory({ ...cat, is_active: !cat.is_active })
+                      }
+                      className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase ${
+                        cat.is_active
+                          ? 'bg-emerald-brand/15 text-emerald-brand'
+                          : 'bg-red-100 text-red-700'
+                      }`}
+                    >
+                      {cat.is_active ? 'Active' : 'Hidden'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* E. HOMEPAGE MANAGEMENT */}
+        {activeTab === 'homepage' && (
+          <form
+            onSubmit={handleSaveHomepage}
+            className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-4 max-w-2xl"
+          >
+            <h2 className="font-display text-2xl font-semibold text-midnight">
+              Homepage Hero & Content
+            </h2>
+            <div className="space-y-3 text-xs">
+              <label className="block space-y-1">
+                <span className="font-semibold uppercase text-midnight/70">Hero Title</span>
+                <input
+                  value={homepageForm.hero_title}
+                  onChange={(e) =>
+                    setHomepageForm({ ...homepageForm, hero_title: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold uppercase text-midnight/70">Hero Subtitle</span>
+                <textarea
+                  rows={2}
+                  value={homepageForm.hero_subtitle}
+                  onChange={(e) =>
+                    setHomepageForm({ ...homepageForm, hero_subtitle: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm"
+                />
+              </label>
+              <div className="flex flex-wrap gap-3 items-end">
+                <label className="flex-1 space-y-1">
+                  <span className="font-semibold uppercase text-midnight/70">
+                    Main Hero Image URL
+                  </span>
+                  <input
+                    value={homepageForm.hero_image_url}
+                    onChange={(e) =>
+                      setHomepageForm({ ...homepageForm, hero_image_url: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-xs"
+                  />
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-midnight/20 px-4 py-2.5 text-xs font-medium hover:bg-ivory">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Upload Hero Image</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) =>
+                      handleImageFileUpload(e.target.files?.[0], (url) =>
+                        setHomepageForm((h) => ({ ...h, hero_image_url: url }))
+                      )
+                    }
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="font-semibold uppercase text-midnight/70">Primary CTA</span>
+                  <input
+                    value={homepageForm.hero_cta_text}
+                    onChange={(e) =>
+                      setHomepageForm({ ...homepageForm, hero_cta_text: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-midnight/15 px-3 py-2"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-semibold uppercase text-midnight/70">Secondary CTA</span>
+                  <input
+                    value={homepageForm.secondary_cta_text}
+                    onChange={(e) =>
+                      setHomepageForm({ ...homepageForm, secondary_cta_text: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-midnight/15 px-3 py-2"
+                  />
+                </label>
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-full bg-midnight px-6 py-3 text-xs font-semibold uppercase tracking-wider text-champagne hover:bg-emerald-brand hover:text-white"
+            >
+              Save Homepage Settings
+            </button>
+          </form>
+        )}
+
+        {/* F. OFFERS & ANNOUNCEMENTS */}
+        {activeTab === 'announcements' && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleCreateAnnouncement}
+              className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm space-y-3"
+            >
+              <h2 className="font-display text-xl font-semibold text-midnight">
+                Create Offer / Announcement
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  required
+                  placeholder="Announcement Title"
+                  value={newAnnouncement.title}
+                  onChange={(e) =>
+                    setNewAnnouncement({ ...newAnnouncement, title: e.target.value })
+                  }
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+                <input
+                  placeholder="Offer Details (e.g. Flat ₹30 off on Pizza Studio)"
+                  value={newAnnouncement.offer_details}
+                  onChange={(e) =>
+                    setNewAnnouncement({ ...newAnnouncement, offer_details: e.target.value })
+                  }
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+              </div>
+              <textarea
+                rows={2}
+                placeholder="Short description..."
+                value={newAnnouncement.description}
+                onChange={(e) =>
+                  setNewAnnouncement({ ...newAnnouncement, description: e.target.value })
+                }
+                className="w-full rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+              />
+              <div className="flex flex-wrap gap-3 items-center">
+                <input
+                  placeholder="Image URL"
+                  value={newAnnouncement.image_url}
+                  onChange={(e) =>
+                    setNewAnnouncement({ ...newAnnouncement, image_url: e.target.value })
+                  }
+                  className="flex-1 min-w-[200px] rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-midnight/20 px-4 py-2 text-xs font-medium hover:bg-ivory">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Upload</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) =>
+                      handleImageFileUpload(e.target.files?.[0], (url) =>
+                        setNewAnnouncement((a) => ({ ...a, image_url: url }))
+                      )
+                    }
+                  />
+                </label>
+                <input
+                  type="datetime-local"
+                  value={newAnnouncement.expires_at}
+                  onChange={(e) =>
+                    setNewAnnouncement({ ...newAnnouncement, expires_at: e.target.value })
+                  }
+                  className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={newAnnouncement.show_as_popup}
+                    onChange={(e) =>
+                      setNewAnnouncement({ ...newAnnouncement, show_as_popup: e.target.checked })
+                    }
+                  />
+                  <span>Show as Popup</span>
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={newAnnouncement.show_in_ticker}
+                    onChange={(e) =>
+                      setNewAnnouncement({ ...newAnnouncement, show_in_ticker: e.target.checked })
+                    }
+                  />
+                  <span>Show in Scrolling Ticker</span>
+                </label>
+              </div>
+              <button
+                type="submit"
+                className="rounded-full bg-midnight px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne"
+              >
+                Publish Announcement
+              </button>
+            </form>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(dashboard?.announcements || []).map((ann) => (
+                <div
+                  key={ann.id}
+                  className="rounded-2xl border border-midnight/10 bg-white p-4 shadow-sm space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-display text-lg font-semibold text-midnight">
+                      {ann.title}
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.adminUpdateAnnouncement(token, ann.id, {
+                            is_active: !ann.is_active,
+                          });
+                          fetchDashboard();
+                        }}
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                          ann.is_active
+                            ? 'bg-emerald-brand/15 text-emerald-brand'
+                            : 'bg-midnight/10 text-midnight/50'
+                        }`}
+                      >
+                        {ann.is_active ? 'Active' : 'Paused'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.adminDeleteAnnouncement(token, ann.id);
+                          fetchDashboard();
+                        }}
+                        className="text-red-500 hover:text-red-700"
+                        aria-label="Delete announcement"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  {ann.offer_details && (
+                    <p className="font-mono text-xs text-emerald-brand">{ann.offer_details}</p>
+                  )}
+                  <p className="text-xs text-midnight/70">{ann.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* G. FEEDBACK MANAGEMENT */}
+        {activeTab === 'feedback' && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-6 rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm">
+              <div>
+                <p className="font-mono text-xs uppercase text-midnight/60">Average Rating</p>
+                <p className="font-display text-3xl font-semibold text-midnight">
+                  {avgRating} / 5
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-xs uppercase text-midnight/60">Total Reviews</p>
+                <p className="font-display text-3xl font-semibold text-midnight">
+                  {feedbackList.length}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {feedbackList.map((fb) => (
+                <div
+                  key={fb.id}
+                  className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-semibold text-midnight">
+                      {fb.order_code || fb.order_id}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      {Array.from({ length: 5 }, (_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${
+                            i < fb.rating
+                              ? 'fill-champagne text-midnight'
+                              : 'text-midnight/20'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  {(fb.food_quality_rating || fb.ordering_experience_rating) && (
+                    <p className="mt-1.5 font-mono text-[11px] text-midnight/60">
+                      Food: {fb.food_quality_rating || '-'}★ • Ordering:{' '}
+                      {fb.ordering_experience_rating || '-'}★
+                    </p>
+                  )}
+                  {fb.review && (
+                    <p className="mt-2.5 text-sm text-midnight/80">{fb.review}</p>
+                  )}
+                  <p className="mt-2 text-[11px] text-midnight/50">
+                    {formatDateTimeIST(fb.created_at)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* H. SETTINGS & OWNER ADMIN MANAGEMENT */}
+        {activeTab === 'settings' && (
+          <div className="space-y-6">
+            {adminInfo.role === 'OWNER' && (
+              <div className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm space-y-5">
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-emerald-brand" />
+                  <h2 className="font-display text-2xl font-semibold text-midnight">
+                    Admin Accounts (Owner Control)
+                  </h2>
+                </div>
+
+                <form onSubmit={handleCreateAdminAccount} className="space-y-3 border-b border-midnight/10 pb-5">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      required
+                      placeholder="New admin username"
+                      value={newAdmin.username}
+                      onChange={(e) => setNewAdmin({ ...newAdmin, username: e.target.value })}
+                      className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                    />
+                    <input
+                      required
+                      type="password"
+                      minLength={8}
+                      placeholder="Password (min 8 chars)"
+                      value={newAdmin.password}
+                      onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
+                      className="rounded-xl border border-midnight/15 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-xs">
+                    {PERMISSION_KEYS.map((key) => (
+                      <label key={key} className="inline-flex items-center gap-1.5 capitalize">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(newAdmin.permissions[key])}
+                          onChange={(e) =>
+                            setNewAdmin((prev) => ({
+                              ...prev,
+                              permissions: {
+                                ...prev.permissions,
+                                [key]: e.target.checked,
+                              },
+                            }))
+                          }
+                        />
+                        <span>{key}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-full bg-midnight px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-champagne"
+                  >
+                    Create Admin Account
+                  </button>
+                </form>
+
+                <div className="space-y-3">
+                  {(dashboard?.accounts || []).map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-midnight/10 bg-ivory/50 p-4 text-xs"
+                    >
+                      <div>
+                        <p className="font-mono font-semibold text-midnight">
+                          {acc.username}{' '}
+                          <span className="ml-1 rounded-full bg-midnight px-2 py-0.5 text-[10px] text-champagne">
+                            {acc.role}
+                          </span>
+                        </p>
+                        {acc.role !== 'OWNER' && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {PERMISSION_KEYS.map((key) => (
+                              <label key={key} className="inline-flex items-center gap-1 capitalize">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(acc.permissions?.[key])}
+                                  onChange={async (e) => {
+                                    await api.adminUpdateAccount(token, acc.id, {
+                                      permissions: {
+                                        ...acc.permissions,
+                                        [key]: e.target.checked,
+                                      },
+                                    });
+                                    fetchDashboard();
+                                  }}
+                                />
+                                <span>{key}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {acc.role !== 'OWNER' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await api.adminUpdateAccount(token, acc.id, {
+                              is_active: !acc.is_active,
+                            });
+                            fetchDashboard();
+                          }}
+                          className={`rounded-full px-3.5 py-1.5 font-semibold uppercase ${
+                            acc.is_active
+                              ? 'bg-emerald-brand/15 text-emerald-brand'
+                              : 'bg-red-100 text-red-700'
+                          }`}
+                        >
+                          {acc.is_active ? 'Active' : 'Revoked'}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-hidden rounded-2xl border border-midnight/10 bg-white shadow-sm">
+              <div className="flex items-center gap-2 border-b border-midnight/10 px-5 py-4">
+                <Activity className="h-4 w-4 text-emerald-brand" />
+                <h3 className="font-display text-lg font-semibold text-midnight">
+                  Admin Activity Logs
+                </h3>
+              </div>
+              <ul className="divide-y divide-midnight/8">
+                {(dashboard?.logs || []).map((log) => (
+                  <li
+                    key={log.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs"
+                  >
+                    <div>
+                      <span className="font-mono font-semibold text-midnight">
+                        {log.action}
+                      </span>{' '}
+                      <span className="text-midnight/65">
+                        by {log.admin_username}
+                        {log.target_id ? ` • ${log.target_id}` : ''}
+                      </span>
+                    </div>
+                    <span className="font-mono text-midnight/50">
+                      {formatDateTimeIST(log.created_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

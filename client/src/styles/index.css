@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-midnight: #102D27;
+    --color-emerald: #26745B;
+    --color-champagne: #D9C6A0;
+    --color-ivory: #F7F3E9;
+    --color-white: #FFFFFF;
+    --color-deep-text: #171A18;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #F7F3E9;
+    color: #171A18;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer utilities {
+  .glass-ivory {
+    background: rgba(247, 243, 233, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .glass-midnight {
+    background: rgba(16, 45, 39, 0.86);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .bg-editorial-canvas {
+    background-color: #F7F3E9;
+    background-image:
+      radial-gradient(at 12% 8%, rgba(38, 116, 91, 0.11) 0px, transparent 48%),
+      radial-gradient(at 88% 14%, rgba(217, 198, 160, 0.28) 0px, transparent 46%),
+      radial-gradient(at 78% 82%, rgba(16, 45, 39, 0.08) 0px, transparent 52%),
+      radial-gradient(rgba(16, 45, 39, 0.055) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+  }
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F7F3E9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(16, 45, 39, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(38, 116, 91, 0.55);
+}
